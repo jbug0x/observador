@@ -36,7 +36,37 @@ Procure antes uma issue parecida. Para erros, informe a versão do Observador, a
 4. Atualize a documentação no mesmo pull request.
 5. Explique o que mudou, o motivo e como testou.
 
-O passo a passo do ambiente de desenvolvimento será incluído com o primeiro código.
+## Ambiente de desenvolvimento
+
+Requisitos: Node 24, pnpm e Docker. Na pasta `servidor/`:
+
+1. Copie `.env.example` para `.env` e troque a senha nos dois lugares.
+2. Rode:
+
+```bash
+pnpm install
+docker compose up -d
+pnpm db:migrar
+pnpm dev
+```
+
+O sistema abre em http://localhost:3040. Para cadastrar um servidor e receber o token do agente:
+
+```bash
+pnpm servidor:criar DC01
+```
+
+Antes de enviar uma mudança, rode:
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+```
+
+Os testes usam um banco separado, `observador_teste`, que é **apagado a cada execução**.
+
+Depois de mudar `src/db/schema.ts`, gere a migração com `pnpm db:gerar --name <nome>` e confira o SQL. A tabela `eventos` é particionada, o que o Drizzle não gera sozinho.
 
 ## Convenções
 

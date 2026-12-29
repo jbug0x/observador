@@ -1,0 +1,7 @@
+allowBuilds:
+  esbuild: true
+  sharp: false
+  unrs-resolver: false
+# Versão corrigida de dependência indireta do drizzle-kit. Remova quando ele a atualizar.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0

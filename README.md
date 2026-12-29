@@ -12,7 +12,7 @@ Ele reúne os eventos importantes de vários servidores e ajuda a responder:
 
 **O Observador só observa.** Ele não desbloqueia contas, não altera configurações e não executa comandos nos servidores.
 
-> **Situação:** em planejamento. Ainda não há código nem versão para instalar. Este documento descreve o que será construído.
+> **Situação:** em desenvolvimento inicial. O servidor já recebe e guarda eventos, mas ainda não há agente, telas nem versão para instalar.
 
 ## Como vai funcionar
 
@@ -37,6 +37,7 @@ Para equipes de TI que querem uma visão clara dos seus servidores sem manter um
 
 - [Arquitetura](docs/arquitetura.md): desenho, decisões e etapas
 - [Configuração](docs/configuracao.md): opções previstas
+- [Protocolo do agente](docs/protocolo.md): comunicação entre agente e servidor
 - [Como contribuir](CONTRIBUTING.md)
 - [Segurança](SECURITY.md): como relatar falhas
 - [Código de conduta](CODE_OF_CONDUCT.md)

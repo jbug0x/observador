@@ -1,0 +1,11 @@
+// Sem "server-only": também é usado pelos scripts e testes.
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import * as schema from "./schema";
+
+export function criarBd(url: string, max = 10) {
+  const conexao = postgres(url, { max, onnotice: () => {} });
+  return { bd: drizzle({ client: conexao, schema }), conexao };
+}
+
+export type Bd = ReturnType<typeof criarBd>["bd"];

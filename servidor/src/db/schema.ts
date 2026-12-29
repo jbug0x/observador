@@ -1,0 +1,114 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const instante = (nome: string) => timestamp(nome, { withTimezone: true, mode: "date" });
+
+/** Ajustes feitos pela tela. Sempre uma única linha. */
+export const configuracoes = pgTable(
+  "configuracoes",
+  {
+    id: integer("id").primaryKey().default(1),
+    retencaoDias: integer("retencao_dias").notNull().default(90),
+  },
+  (t) => [
+    check("configuracoes_linha_unica", sql`${t.id} = 1`),
+    check("configuracoes_retencao_valida", sql`${t.retencaoDias} between 1 and 3650`),
+  ],
+);
+
+/** Servidores Windows observados. */
+export const servidores = pgTable(
+  "servidores",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    nome: text("nome").notNull(),
+    /** SHA-256 do token. O token em si só é mostrado na criação. */
+    tokenHash: text("token_hash").notNull(),
+    ativo: boolean("ativo").notNull().default(true),
+    versaoAgente: text("versao_agente"),
+    perfil: text("perfil"),
+    ultimoSinalEm: instante("ultimo_sinal_em"),
+    criadoEm: instante("criado_em").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("servidores_nome_unico").on(sql`lower(${t.nome})`),
+    uniqueIndex("servidores_token_unico").on(t.tokenHash),
+  ],
+);
+
+/**
+ * Eventos do Windows. A tabela é particionada por dia (UTC) no SQL da migração, o que o
+ * Drizzle não sabe descrever. As partições são cuidadas por lib/particoes.ts.
+ */
+export const eventos = pgTable(
+  "eventos",
+  {
+    servidorId: integer("servidor_id")
+      .notNull()
+      .references(() => servidores.id),
+    canal: text("canal").notNull(),
+    /** EventRecordID: número do registro dentro do canal. */
+    registro: bigint("registro", { mode: "number" }).notNull(),
+    ocorridoEm: instante("ocorrido_em").notNull(),
+    provedor: text("provedor").notNull(),
+    eventoId: integer("evento_id").notNull(),
+    alvoNome: text("alvo_nome"),
+    alvoSid: text("alvo_sid"),
+    autorNome: text("autor_nome"),
+    autorSid: text("autor_sid"),
+    maquina: text("maquina"),
+    ip: text("ip"),
+    codigo: text("codigo"),
+    /** Campos originais do evento. Texto não confiável: escapar ao mostrar. */
+    dados: jsonb("dados").$type<Record<string, string>>().notNull(),
+    recebidoEm: instante("recebido_em").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.servidorId, t.canal, t.registro, t.ocorridoEm] }),
+    index("eventos_ocorrido_em").on(t.ocorridoEm),
+    index("eventos_evento_id").on(t.eventoId, t.ocorridoEm),
+    index("eventos_alvo_sid").on(t.alvoSid, t.ocorridoEm),
+  ],
+);
+
+/** Saúde informada pelo agente a cada sinal. */
+export const medicoes = pgTable(
+  "medicoes",
+  {
+    servidorId: integer("servidor_id")
+      .notNull()
+      .references(() => servidores.id),
+    recebidoEm: instante("recebido_em").notNull().defaultNow(),
+    saude: jsonb("saude").notNull(),
+    canais: jsonb("canais").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.servidorId, t.recebidoEm] }), index("medicoes_recebido_em").on(t.recebidoEm)],
+);
+
+/** Trechos em que eventos se perderam antes de o agente conseguir ler. */
+export const lacunas = pgTable(
+  "lacunas",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    servidorId: integer("servidor_id")
+      .notNull()
+      .references(() => servidores.id),
+    canal: text("canal").notNull(),
+    inicio: instante("inicio").notNull(),
+    fim: instante("fim").notNull(),
+    informadaEm: instante("informada_em").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("lacunas_unica").on(t.servidorId, t.canal, t.inicio)],
+);

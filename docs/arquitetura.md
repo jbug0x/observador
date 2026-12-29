@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** proposta, antes do início do código.
+**Situação:** etapa 2 em andamento. O recebimento de eventos está pronto; o agente ainda não.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -150,6 +150,25 @@ Quando alguém erra a senha em uma estação, o DC normalmente registra 4771 ou 
 
 **Não coletados:** logons com sucesso (4624), pelo volume e pela quantidade de dados pessoais. O filtro fica no agente, então eles nem saem do DC.
 
+### Auditoria recomendada nos DCs
+
+| Subcategoria | Configuração |
+|---|---|
+| Credential Validation | Êxito e falha |
+| Kerberos Authentication Service | Êxito e falha |
+| Logon | Êxito e falha |
+| Account Lockout | Êxito e falha |
+| User Account Management | Êxito e falha |
+| Computer Account Management | Êxito e falha |
+| Security Group Management | Êxito e falha |
+| Audit Policy Change | Êxito e falha |
+| Authentication Policy Change | Êxito |
+| Directory Service Changes | Êxito |
+
+Aplicar por GPO na OU dos controladores de domínio, para que todos fiquem iguais.
+
+O log de Segurança deve estar no modo **Circular**. No modo **Retain**, o Windows para de gravar eventos novos quando o log enche. O agente verifica o modo e a ocupação do log e avisa nesse caso, pois a ausência de eventos pareceria tranquilidade.
+
 ### Cuidados na interpretação
 
 - No 4740, a máquina de origem vem no campo `TargetDomainName`, apesar do nome. Ela pode vir vazia; nesse caso, a tela mostra os IPs das falhas anteriores como **origem provável**.
@@ -280,7 +299,7 @@ Testes usam eventos fictícios. **Nunca** publicar logs, nomes, IPs ou domínios
 | `SECURITY.md` | Como relatar falhas | Pronto |
 | `docs/arquitetura.md` | Desenho e decisões | Pronto |
 | `docs/configuracao.md` | Todas as opções | Proposta, confirmada na etapa 2 |
-| `docs/protocolo.md` | Comunicação entre agente e servidor | Etapa 2 |
+| `docs/protocolo.md` | Comunicação entre agente e servidor | Pronto |
 | `docs/instalacao.md` | Servidor, certificado, agente e auditoria do Windows | Etapa 2 |
 | `docs/eventos.md` | Eventos coletados e explicação de cada um | Etapa 2 |
 | `docs/uso.md` | Guia das telas e dos papéis | Etapas 3 a 6 |
@@ -313,16 +332,18 @@ auditpol /get /category:*
 # Tamanho, modo e quantidade de registros do log de Segurança
 Get-WinEvent -ListLog Security | Format-List LogMode, MaximumSizeInBytes, FileSize, RecordCount
 
-# Evento mais antigo: mostra quantos dias o log guarda
-Get-WinEvent -LogName Security -Oldest -MaxEvents 1 | Select-Object TimeCreated
+# Evento mais antigo e mais recente: mostram quantos dias o log guarda e se ele ainda grava
+Get-WinEvent -LogName Security -Oldest -MaxEvents 1 | Format-List TimeCreated, Id
+Get-WinEvent -LogName Security -MaxEvents 1 | Format-List TimeCreated, Id
 
 # Quantidade de cada evento principal nas últimas 24 horas
 $ids = 4740, 4767, 4771, 4776, 4625, 4720, 4726, 4728, 4732, 4756
-foreach ($id in $ids) {
+$contagem = foreach ($id in $ids) {
     $filtro = @{ LogName = 'Security'; Id = $id; StartTime = (Get-Date).AddDays(-1) }
     $total = @(Get-WinEvent -FilterHashtable $filtro -ErrorAction SilentlyContinue).Count
     [pscustomobject]@{ Evento = $id; Total = $total }
 }
+$contagem | Format-Table -AutoSize
 ```
 
 Total zero não prova que a auditoria está desligada: pode não ter havido o evento. Comparar com o resultado do `auditpol`.
