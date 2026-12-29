@@ -1,6 +1,6 @@
 # Configuração
 
-**Situação:** a parte do agente já vale. O `.env` de produção e a tela de administração ainda são propostas.
+**Situação:** o `.env` e a parte do agente já valem. A tela de administração ainda é uma proposta, exceto os usuários.
 
 Tudo o que muda de uma organização para outra fica em um destes três lugares:
 
@@ -21,7 +21,7 @@ Tudo o que muda de uma organização para outra fica em um destes três lugares:
 | `POSTGRES_PASSWORD` | gerada na instalação | Senha do banco |
 | `FUSO` | `America/Sao_Paulo` | Fuso dos horários na tela |
 
-O `.env` nunca vai para o repositório. Haverá um `.env.example` sem valores secretos.
+O `.env` nunca vai para o repositório. O `instalar.sh` o cria a partir do `.env.example`. A senha do banco só vale na primeira instalação: mudar aqui depois não a muda no banco.
 
 ## Agente (`agente.yaml`)
 

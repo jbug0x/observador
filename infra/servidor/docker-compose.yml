@@ -1,0 +1,97 @@
+# Produção. Instale com instalar.sh; o guia está em docs/instalacao.md.
+name: observador
+
+x-comum: &comum
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-observador: &observador
+  <<: *comum
+  image: observador:${VERSAO:?defina no .env}
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  environment: &ambiente
+    DATABASE_URL: postgres://${POSTGRES_USER:-observador}:${POSTGRES_PASSWORD:?defina no .env}@db:5432/${POSTGRES_DB:-observador}
+    FUSO: ${FUSO:-America/Sao_Paulo}
+    NODE_OPTIONS: --max-old-space-size=256
+  networks: [dados]
+  depends_on:
+    db: { condition: service_healthy }
+
+services:
+  db:
+    <<: *comum
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-observador}
+      POSTGRES_USER: ${POSTGRES_USER:-observador}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    volumes: ["dados-postgres:/var/lib/postgresql/data"]
+    networks: [dados]
+    shm_size: 128m
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    <<: *observador
+    networks: [dados, frente]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1:3000/api/saude"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    <<: *observador
+    command: ["node", "ferramentas/worker.mjs"]
+    init: true
+    mem_limit: 192m
+    environment:
+      <<: *ambiente
+      NODE_OPTIONS: --max-old-space-size=128
+
+  # Roda só quando chamado: docker compose run --rm ferramentas <comando>
+  ferramentas:
+    <<: *observador
+    restart: "no"
+    profiles: [ferramentas]
+    entrypoint: ["sh", "-c", 'exec node "ferramentas/$$0.mjs" "$$@"']
+    mem_limit: 256m
+
+  caddy:
+    <<: *comum
+    image: caddy:2-alpine
+    environment:
+      ENDERECO: ${ENDERECO:?defina no .env}
+    ports: ["${PORTA_HTTPS:-443}:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certificados:/certificados:ro
+    networks: [frente]
+    read_only: true
+    tmpfs: ["/tmp", "/data", "/config"]
+    cap_drop: ["ALL"]
+    # A segunda é para ler a chave privada, que pertence a quem instalou.
+    cap_add: ["NET_BIND_SERVICE", "DAC_READ_SEARCH"]
+    mem_limit: 96m
+    depends_on:
+      app: { condition: service_healthy }
+
+networks:
+  frente:
+  # Sem saída para fora: o banco só é alcançado pelo Observador.
+  dados:
+    internal: true
+
+volumes:
+  dados-postgres:

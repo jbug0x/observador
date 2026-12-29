@@ -1,0 +1,12 @@
+{
+	admin off
+	# Sem redirecionar da porta 80, que pode ser de outro sistema.
+	auto_https disable_redirects
+}
+
+https://{$ENDERECO} {
+	tls /certificados/servidor.crt /certificados/servidor.key
+	header Strict-Transport-Security "max-age=31536000"
+	encode zstd gzip
+	reverse_proxy app:3000
+}

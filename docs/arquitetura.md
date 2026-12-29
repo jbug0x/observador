@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** etapas 2, 3 e 4 em andamento. O login, os papéis, os registros de acesso e as telas de bloqueios e servidores estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. Faltam a instalação e o teste em um servidor de laboratório.
+**Situação:** etapas 2, 3 e 4 em andamento. O login, os papéis, os registros de acesso e as telas de bloqueios e servidores estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. A instalação do servidor foi testada em um Linux isolado. O agente já roda como serviço em controladores de domínio com Windows Server 2025.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -169,6 +169,8 @@ Aplicar por GPO na OU dos controladores de domínio, para que todos fiquem iguai
 
 O log de Segurança deve estar no modo **Circular**. No modo **Retain**, o Windows para de gravar eventos novos quando o log enche. O agente verifica o modo e a ocupação do log e avisa nesse caso, pois a ausência de eventos pareceria tranquilidade.
 
+Se uma GPO define `Retention` direto no registro, em `HKLM\SOFTWARE\Policies\Microsoft\Windows\EventLog\<log>`, o valor precisa ser **texto** (`REG_SZ` com `0`). Gravado como `DWORD`, o log pode ficar em Retain mesmo com o valor 0, e o `wevtutil sl` não desfaz isso. Para conferir o que está em vigor: `wevtutil gl Security`.
+
 ### Cuidados na interpretação
 
 - No 4740, a máquina de origem vem no campo `TargetDomainName`, apesar do nome. Ela pode vir vazia; nesse caso, a tela mostra os IPs das falhas anteriores como **origem provável**.
@@ -225,6 +227,8 @@ O mesmo bloqueio pode aparecer em mais de um DC. A consulta junta os eventos 474
 
 Cada evento tem uma explicação em português e, para quem precisar, os dados originais. Um painel sem dados deve dizer se **nada aconteceu** ou se **o agente está sem sinal**.
 
+O Painel e a tela de Servidores se atualizam sozinhos a cada minuto, enquanto a aba estiver à vista. As fontes do visual são baixadas na montagem e servidas pelo próprio Observador: o navegador não acessa nenhum site externo.
+
 ## 8. Acesso
 
 | Permissão | Administrador | Auditor | Técnico | Consulta |
@@ -272,7 +276,7 @@ Os eventos contêm dados pessoais: nomes de conta, máquinas, IPs e horários.
 5. A **chave privada da CA** fica guardada fora do servidor e do repositório. Quem a tiver pode se passar por sites internos nesses computadores. Por isso, a CA será restrita ao domínio interno (*name constraints*).
 6. A tela avisa com 30 dias de antecedência quando o certificado for vencer, pois o vencimento interrompe o envio dos agentes.
 
-`infra/` terá um script para gerar e renovar os certificados.
+Os scripts estão em `infra/`, e o passo a passo, em [instalacao.md](instalacao.md). O aviso de vencimento na tela ainda não existe: por enquanto, use `certificado.sh situacao`.
 
 ## 11. Repositório
 
@@ -302,7 +306,7 @@ Testes usam eventos fictícios. **Nunca** publicar logs, nomes, IPs ou domínios
 | `docs/arquitetura.md` | Desenho e decisões | Pronto |
 | `docs/configuracao.md` | Todas as opções | Parte do agente pronta |
 | `docs/protocolo.md` | Comunicação entre agente e servidor | Pronto |
-| `docs/instalacao.md` | Servidor, certificado, agente e auditoria do Windows | Etapa 2 |
+| `docs/instalacao.md` | Servidor, certificado, agente e auditoria do Windows | Pronto |
 | `docs/eventos.md` | Eventos coletados e explicação de cada um | Etapa 2 |
 | `docs/uso.md` | Guia das telas e dos papéis | Etapas 3 a 6 |
 | `docs/operacao.md` | Backup, atualização, renovação do certificado e problemas comuns | Etapa 6 |

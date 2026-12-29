@@ -1,0 +1,6 @@
+* text=auto
+# Rodam no Linux: precisam de fim de linha LF mesmo em cópias feitas no Windows.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf

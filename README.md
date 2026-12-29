@@ -12,7 +12,7 @@ Ele reúne os eventos importantes de vários servidores e ajuda a responder:
 
 **O Observador só observa.** Ele não desbloqueia contas, não altera configurações e não executa comandos nos servidores.
 
-> **Situação:** em desenvolvimento inicial. O agente já lê os logs e o servidor os guarda, e já existem login com papéis e as telas de bloqueios e servidores. Faltam a auditoria, a busca de eventos e a versão para instalar.
+> **Situação:** em desenvolvimento inicial. O agente já lê os logs e o servidor os guarda, e já existem login com papéis e as telas de bloqueios e servidores. Já dá para instalar em laboratório, seguindo o [guia de instalação](docs/instalacao.md). Faltam a auditoria e a busca de eventos.
 
 ## Como vai funcionar
 
@@ -36,7 +36,8 @@ Para equipes de TI que querem uma visão clara dos seus servidores sem manter um
 ## Documentação
 
 - [Arquitetura](docs/arquitetura.md): desenho, decisões e etapas
-- [Configuração](docs/configuracao.md): opções previstas
+- [Instalação](docs/instalacao.md): servidor, certificado, agente e backup
+- [Configuração](docs/configuracao.md): opções
 - [Protocolo do agente](docs/protocolo.md): comunicação entre agente e servidor
 - [Como contribuir](CONTRIBUTING.md)
 - [Segurança](SECURITY.md): como relatar falhas

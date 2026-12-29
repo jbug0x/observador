@@ -109,3 +109,15 @@ func TestMarcadorPodeSerDeEventoForaDoFiltro(t *testing.T) {
 		t.Fatal(textos, err)
 	}
 }
+
+func TestMaisRecenteEhOUltimoDoLog(t *testing.T) {
+	info, err := LerInfo("System")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Depois do último não pode haver mais nada, salvo o que chegou durante o teste.
+	seguintes := lerRegistros(t, info.MaisRecente, 100)
+	if info.MaisRecente < info.MaisAntigo || len(seguintes) > 20 {
+		t.Errorf("mais recente %d, mais antigo %d, %d eventos depois", info.MaisRecente, info.MaisAntigo, len(seguintes))
+	}
+}

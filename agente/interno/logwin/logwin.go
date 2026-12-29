@@ -31,10 +31,11 @@ const (
 	assinarAposMarcador   = 3
 	assinarRigoroso       = 0x10000
 	consultarCanal        = 1
+	consultarDoFim        = 0x200
 	renderizarXML         = 1
 	infoTamanho           = 3
-	infoQuantidade        = 5
 	infoMaisAntigo        = 6
+	infoCheio             = 7
 	configRetencao        = 6
 	configBackup          = 7
 	configTamanhoMaximo   = 8
@@ -193,6 +194,8 @@ func lerConfigDoCanal(h, id uintptr) (v variante, err error) {
 }
 
 // LerInfo consulta tamanho, limites e modo de retenção de um canal.
+// O Windows só mostra a configuração do Security a administradores. Sem ela, o canal continua
+// legível: o modo fica "desconhecido", ou "retain" se o próprio log informar que está cheio.
 func LerInfo(canal string) (Info, error) {
 	var info Info
 	nome, err := windows.UTF16PtrFromString(canal)
@@ -205,10 +208,13 @@ func LerInfo(canal string) (Info, error) {
 	}
 	defer fechar(log)
 	config, _, err := evtOpenConfig.Call(0, uintptr(unsafe.Pointer(nome)), 0)
-	if config == 0 {
+	semConfig := config == 0 && errors.Is(err, windows.ERROR_ACCESS_DENIED)
+	if config == 0 && !semConfig {
 		return info, fmt.Errorf("EvtOpenChannelConfig em %s: %w", canal, err)
 	}
-	defer fechar(config)
+	if config != 0 {
+		defer fechar(config)
+	}
 
 	var falha error
 	ler := func(funcao func(h, id uintptr) (variante, error), h, id uintptr) variante {
@@ -217,18 +223,30 @@ func LerInfo(canal string) (Info, error) {
 		return v
 	}
 	info.Tamanho = ler(lerInfoDoLog, log, infoTamanho).valor
-	quantidade := ler(lerInfoDoLog, log, infoQuantidade).valor
 	info.MaisAntigo = ler(lerInfoDoLog, log, infoMaisAntigo).valor
-	info.Maximo = ler(lerConfigDoCanal, config, configTamanhoMaximo).valor
-	retem := ler(lerConfigDoCanal, config, configRetencao).booleano()
-	arquiva := ler(lerConfigDoCanal, config, configBackup).booleano()
+	cheio := ler(lerInfoDoLog, log, infoCheio).booleano()
+	var retem, arquiva bool
+	if !semConfig {
+		info.Maximo = ler(lerConfigDoCanal, config, configTamanhoMaximo).valor
+		retem = ler(lerConfigDoCanal, config, configRetencao).booleano()
+		arquiva = ler(lerConfigDoCanal, config, configBackup).booleano()
+	}
 	if falha != nil {
 		return info, falha
 	}
-	if quantidade > 0 {
-		info.MaisRecente = info.MaisAntigo + quantidade - 1
+	// A numeração pode ter saltos: somar a quantidade ao mais antigo daria um registro errado.
+	ultimo, err := naPonta(canal, consultarDoFim)
+	if err != nil {
+		return info, err
+	}
+	if ultimo != nil {
+		info.MaisRecente = ultimo.Registro
 	}
 	switch {
+	case semConfig && cheio:
+		info.Modo, info.Maximo = "retain", info.Tamanho
+	case semConfig:
+		info.Modo = "desconhecido"
 	case retem && arquiva:
 		info.Modo = "autobackup"
 	case retem:
@@ -241,22 +259,34 @@ func LerInfo(canal string) (Info, error) {
 
 // InstanteMaisAntigo devolve o horário do primeiro evento ainda guardado.
 func InstanteMaisAntigo(canal string) (time.Time, error) {
-	nome, err := windows.UTF16PtrFromString(canal)
+	e, err := naPonta(canal, 0)
 	if err != nil {
 		return time.Time{}, err
 	}
-	h, _, err := evtQuery.Call(0, uintptr(unsafe.Pointer(nome)), 0, consultarCanal)
+	if e == nil {
+		return time.Now(), nil
+	}
+	return e.OcorridoEm, nil
+}
+
+// naPonta lê o primeiro evento do log ou, com consultarDoFim, o último. Nulo se estiver vazio.
+func naPonta(canal string, sentido uintptr) (*eventos.Evento, error) {
+	nome, err := windows.UTF16PtrFromString(canal)
+	if err != nil {
+		return nil, err
+	}
+	h, _, err := evtQuery.Call(0, uintptr(unsafe.Pointer(nome)), 0, consultarCanal|sentido)
 	if h == 0 {
-		return time.Time{}, fmt.Errorf("EvtQuery em %s: %w", canal, err)
+		return nil, fmt.Errorf("EvtQuery em %s: %w", canal, err)
 	}
 	defer fechar(h)
 	textos, err := proximos(h, 1)
-	if err != nil {
-		return time.Time{}, err
-	}
-	if len(textos) == 0 {
-		return time.Now(), nil
+	if err != nil || len(textos) == 0 {
+		return nil, err
 	}
 	e, err := eventos.LerXML(textos[0])
-	return e.OcorridoEm, err
+	if err != nil {
+		return nil, err
+	}
+	return &e, nil
 }
