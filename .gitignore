@@ -1,0 +1,31 @@
+# Segredos
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+token
+
+# Logs reais nunca entram no repositório
+*.evtx
+*.log
+
+# Dependências e compilação
+node_modules/
+.next/
+dist/
+coverage/
+*.exe
+*.tsbuildinfo
+
+# Banco e backups
+*.dump
+*.tar.gz
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

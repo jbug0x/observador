@@ -1,0 +1,56 @@
+# Como contribuir
+
+Obrigado pelo interesse no Observador. Relatos de erro, ideias, documentação, traduções e código são bem-vindos.
+
+## Antes de tudo: não publique dados reais
+
+Logs do Windows contêm dados pessoais e informações da sua rede. **Nunca** inclua em issues, pull requests, testes ou imagens:
+
+- nomes de usuários, máquinas, servidores ou domínios reais;
+- IPs e SIDs reais;
+- arquivos `.evtx`, tokens, senhas ou certificados.
+
+Use dados fictícios: domínio `exemplo.local`, usuário `maria.teste`, máquina `PC-001` e IPs da faixa `192.0.2.0/24`.
+
+Falhas de segurança não devem ser relatadas em issue pública. Veja [SECURITY.md](SECURITY.md).
+
+## Princípios
+
+Uma contribuição precisa respeitar estes pontos:
+
+1. **O Observador só observa.** Não são aceitas funções que alterem os servidores monitorados.
+2. **Nada específico de uma organização.** O que varia de um lugar para outro vira configuração.
+3. **Funciona sem internet.** Sem CDN, telemetria ou serviço externo obrigatório.
+4. **Coleta mínima.** Todo evento ou campo novo precisa de uma utilidade clara.
+5. **O agente é simples.** Ele roda em servidores críticos, então cada dependência precisa ser justificada.
+
+## Relatar um erro ou sugerir algo
+
+Procure antes uma issue parecida. Para erros, informe a versão do Observador, a versão do Windows Server, os passos, o que esperava e o que aconteceu. Para mudanças grandes, abra uma issue para conversar antes de escrever código.
+
+## Enviar uma mudança
+
+1. Crie um fork e um branch a partir de `main`.
+2. Faça uma mudança por pull request.
+3. Inclua testes para comportamento novo ou corrigido.
+4. Atualize a documentação no mesmo pull request.
+5. Explique o que mudou, o motivo e como testou.
+
+O passo a passo do ambiente de desenvolvimento será incluído com o primeiro código.
+
+## Convenções
+
+- **Idioma:** português na documentação, na interface e nos nomes do domínio do problema (`bloqueios`, `servidores`). Issues em inglês também são aceitas.
+- **Commits:** curtos, no imperativo: `Adiciona filtro por servidor`.
+- **Go:** formatado com `gofmt`.
+- **TypeScript:** sem erros de tipo nem do ESLint.
+- **Eventos do Windows:** identificados por canal, provedor e ID, com link para a documentação da Microsoft.
+- **Grupos conhecidos:** identificados pelo SID, nunca pelo nome.
+
+## Novos perfis de coleta
+
+Um perfil diz quais eventos coletar para um tipo de servidor. Para propor um, informe os eventos, a política de auditoria necessária, os campos usados, o volume esperado e o que a tela mostrará.
+
+## Licença das contribuições
+
+Ao contribuir, você declara que pode ceder esse código e concorda em publicá-lo sob a licença do projeto, a [AGPL-3.0](LICENSE).
