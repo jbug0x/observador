@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** etapa 2 em andamento. O recebimento de eventos está pronto; o agente ainda não.
+**Situação:** etapa 2 em andamento. O agente e o recebimento de eventos funcionam em desenvolvimento. Faltam a instalação e o teste em um servidor de laboratório.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -298,7 +298,7 @@ Testes usam eventos fictícios. **Nunca** publicar logs, nomes, IPs ou domínios
 | `CONTRIBUTING.md` | Como contribuir | Pronto |
 | `SECURITY.md` | Como relatar falhas | Pronto |
 | `docs/arquitetura.md` | Desenho e decisões | Pronto |
-| `docs/configuracao.md` | Todas as opções | Proposta, confirmada na etapa 2 |
+| `docs/configuracao.md` | Todas as opções | Parte do agente pronta |
 | `docs/protocolo.md` | Comunicação entre agente e servidor | Pronto |
 | `docs/instalacao.md` | Servidor, certificado, agente e auditoria do Windows | Etapa 2 |
 | `docs/eventos.md` | Eventos coletados e explicação de cada um | Etapa 2 |

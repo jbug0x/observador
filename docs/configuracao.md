@@ -1,6 +1,6 @@
 # Configuração
 
-**Situação:** proposta. Os nomes serão confirmados quando o código existir.
+**Situação:** a parte do agente já vale. O `.env` de produção e a tela de administração ainda são propostas.
 
 Tudo o que muda de uma organização para outra fica em um destes três lugares:
 
@@ -34,11 +34,30 @@ arquivo_ca: C:\ProgramData\Observador\ca.crt
 perfil: controlador-de-dominio
 
 # Ajustes sobre o perfil (opcional)
-incluir: []
+incluir:
+  - canal: System
+    provedor: Microsoft-Windows-Kernel-General
+    id: 12
+    so_falhas: false   # true: só eventos de falha de auditoria
 ignorar:
   - canal: Security
     provedor: Microsoft-Windows-Security-Auditing
     id: 4742
+
+# Serviços acompanhados além dos do perfil (opcional)
+servicos: [Spooler]
+```
+
+- O padrão é `C:\ProgramData\Observador\agente.yaml`. Outro caminho pode ser indicado com `-config`.
+- Uma opção escrita errada impede o agente de iniciar, em vez de ser ignorada.
+- `servidor` precisa usar `https`. Só `localhost` aceita `http`, para desenvolvimento.
+- `arquivo_ca` aceita PEM ou DER, o formato que o Windows costuma exportar.
+- Na mesma pasta ficam `estado.json`, com o ponto de retomada de cada canal, e `agente.log`. Apagar o `estado.json` faz o agente reler o log desde o início, sem duplicar eventos.
+
+Para conferir a configuração e o acesso aos logs, sem enviar nada:
+
+```powershell
+.\observador-agente.exe -verificar
 ```
 
 O sistema central não altera esse arquivo nem amplia a coleta.

@@ -137,6 +137,7 @@ const sinal = {
       maximo_bytes: 100,
       registro_enviado: 5,
       registro_ultimo: 6,
+      erro: "Acesso negado.",
     },
   ],
   saude: {
@@ -156,7 +157,8 @@ test("o sinal atualiza o servidor e não repete lacunas", async () => {
   const [servidor] = await bd.select().from(servidores);
   expect(servidor).toMatchObject({ versaoAgente: "0.1.0", perfil: "controlador-de-dominio" });
   expect(servidor.ultimoSinalEm).not.toBeNull();
-  expect(await bd.$count(medicoes)).toBeGreaterThan(0);
+  const [medicao] = await bd.select().from(medicoes);
+  expect(medicao.canais).toEqual(sinal.canais);
   expect(await bd.$count(lacunas)).toBe(1);
   expect((await receberSinal(bd, pedido("{}"))).status).toBe(400);
 });

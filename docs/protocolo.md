@@ -63,7 +63,8 @@ Enviado uma vez por minuto.
       "tamanho_bytes": 900000000,
       "maximo_bytes": 1073741824,
       "registro_enviado": 123456,
-      "registro_ultimo": 123460
+      "registro_ultimo": 123460,
+      "erro": null
     }
   ],
   "saude": {
@@ -79,7 +80,8 @@ Enviado uma vez por minuto.
 }
 ```
 
-- `modo` é `circular`, `retain` ou `autobackup`.
+- `modo` é `circular`, `retain`, `autobackup` ou `desconhecido`.
+- `erro` diz por que o agente não consegue ler o canal, como falta de permissão. É opcional.
 - Valores que não puderam ser medidos vão como `null`. `lacunas` é opcional.
 - Resposta `200`: `{ "recebido": true }`.
 

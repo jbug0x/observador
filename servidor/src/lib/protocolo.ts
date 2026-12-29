@@ -41,13 +41,15 @@ export const esquemaSinal = z.object({
     .array(
       z.object({
         canal: texto(200),
-        /** "circular", "retain" ou "autobackup". */
+        /** "circular", "retain", "autobackup" ou "desconhecido". */
         modo: texto(20),
         tamanho_bytes: bytes,
         maximo_bytes: bytes,
         /** Último registro confirmado pelo servidor e último existente no log. */
         registro_enviado: z.int().min(0).nullable(),
         registro_ultimo: z.int().min(0).nullable(),
+        /** Por que o agente não consegue ler o canal, se for o caso. */
+        erro: texto(500).nullable().default(null),
       }),
     )
     .max(20),

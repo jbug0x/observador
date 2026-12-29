@@ -38,6 +38,8 @@ Procure antes uma issue parecida. Para erros, informe a versão do Observador, a
 
 ## Ambiente de desenvolvimento
 
+### Servidor
+
 Requisitos: Node 24, pnpm e Docker. Na pasta `servidor/`:
 
 1. Copie `.env.example` para `.env` e troque a senha nos dois lugares.
@@ -67,6 +69,20 @@ pnpm test
 Os testes usam um banco separado, `observador_teste`, que é **apagado a cada execução**.
 
 Depois de mudar `src/db/schema.ts`, gere a migração com `pnpm db:gerar --name <nome>` e confira o SQL. A tabela `eventos` é particionada, o que o Drizzle não gera sozinho.
+
+### Agente
+
+Requisitos: Windows e Go 1.27. Na pasta `agente/`:
+
+```powershell
+go vet ./...
+go test ./...
+go build -trimpath -ldflags "-s -w" -o observador-agente.exe .
+```
+
+Os testes só leem o log *System*, então não precisam de administrador. O log *Security* precisa.
+
+Para testar com o servidor local, crie um `agente.yaml` com `servidor: http://localhost:3040` e o token de `pnpm servidor:criar`, e rode com `-config`. Guarde esses arquivos fora do repositório.
 
 ## Convenções
 

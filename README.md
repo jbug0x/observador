@@ -12,7 +12,7 @@ Ele reúne os eventos importantes de vários servidores e ajuda a responder:
 
 **O Observador só observa.** Ele não desbloqueia contas, não altera configurações e não executa comandos nos servidores.
 
-> **Situação:** em desenvolvimento inicial. O servidor já recebe e guarda eventos, mas ainda não há agente, telas nem versão para instalar.
+> **Situação:** em desenvolvimento inicial. O agente já lê os logs e o servidor os guarda, mas ainda não há telas nem versão para instalar.
 
 ## Como vai funcionar
 
