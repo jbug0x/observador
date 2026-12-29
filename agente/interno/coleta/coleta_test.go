@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 	"github.com/jbug0x/observador/agente/interno/saude"
 )
 
-var rapido = Ritmo{Consulta: time.Millisecond, EntreLotes: 0, Sinal: 5 * time.Millisecond, Nova: time.Millisecond,
+var rapido = Ritmo{Consulta: time.Millisecond, EntreLotes: 0, Sinal: 5 * time.Millisecond, Pulso: time.Millisecond, Nova: time.Millisecond,
 	MaximaNova: 2 * time.Millisecond, Longa: 2 * time.Millisecond, AvancoSemNada: 5 * time.Millisecond}
 
 // logFalso simula um canal com registros de "antigo" até "recente".
@@ -66,6 +67,7 @@ type servidorFalso struct {
 	sinais    []sinal
 	responder func(chamada, tamanho int) error
 	chamadas  int
+	pulsos    atomic.Int64
 }
 
 func (s *servidorFalso) Eventos(_ context.Context, corpo any) (envio.Resultado, error) {
@@ -85,6 +87,11 @@ func (s *servidorFalso) Eventos(_ context.Context, corpo any) (envio.Resultado, 
 	}
 	return envio.Resultado{Gravados: len(lote)}, nil
 }
+func (s *servidorFalso) Pulso(context.Context, any) error {
+	s.pulsos.Add(1)
+	return errors.New("sem rede") // uma falha aqui não pode atrapalhar o resto
+}
+
 func (s *servidorFalso) Sinal(_ context.Context, corpo any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -96,7 +103,7 @@ func rodar(t *testing.T, l Logs, s *servidorFalso, e *estado.Estado, ate func() 
 	t.Helper()
 	ctx, cancelar := context.WithCancel(context.Background())
 	c := &Coletor{Seletores: []eventos.Seletor{{Canal: "System", Provedor: "P", ID: 1}}, Logs: l, Destino: s,
-		Estado: e, Medir: func() saude.Saude { return saude.Saude{} }, Ritmo: rapido}
+		Estado: e, Medir: func() saude.Saude { return saude.Saude{} }, Pulsar: func() saude.Pulso { return saude.Pulso{} }, Ritmo: rapido}
 	fim := make(chan struct{})
 	go func() { c.Executar(ctx); close(fim) }()
 	limite := time.Now().Add(5 * time.Second)
@@ -197,6 +204,13 @@ type semAcesso struct{ logFalso }
 
 func (*semAcesso) Assinar(_, _ string, _ uint64) (Fonte, error) {
 	return nil, errors.New("acesso negado")
+}
+
+func TestPulsoSegueMesmoComFalha(t *testing.T) {
+	s := &servidorFalso{}
+	rodar(t, &logFalso{1, 1, func(uint64) int { return 1 }}, s, novoEstado(t), func() bool {
+		return s.pulsos.Load() > 2 && len(s.registros) == 1
+	})
 }
 
 func TestFalhaDeLeituraApareceNoSinal(t *testing.T) {

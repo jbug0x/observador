@@ -30,6 +30,13 @@ type Saude struct {
 	Servicos     []Servico `json:"servicos"`
 }
 
+// Pulso é a parte da saúde que muda a todo instante.
+type Pulso struct {
+	CPU          *float64 `json:"cpu_percentual"`
+	MemoriaTotal *uint64  `json:"memoria_total_bytes"`
+	MemoriaLivre *uint64  `json:"memoria_livre_bytes"`
+}
+
 var (
 	kernel32       = windows.NewLazySystemDLL("kernel32.dll")
 	temposSistema  = kernel32.NewProc("GetSystemTimes")
@@ -76,12 +83,18 @@ func (m *Medidor) cpu() *float64 {
 
 // Medir faz uma leitura completa.
 func (m *Medidor) Medir() Saude {
-	s := Saude{CPU: m.cpu(), Discos: discos(), Servicos: estados(m.servicos)}
+	p := m.Pulso()
+	return Saude{CPU: p.CPU, MemoriaTotal: p.MemoriaTotal, MemoriaLivre: p.MemoriaLivre, Discos: discos(), Servicos: estados(m.servicos)}
+}
+
+// Pulso mede só processador e memória. Quem mede em outro ritmo usa outro Medidor.
+func (m *Medidor) Pulso() Pulso {
+	p := Pulso{CPU: m.cpu()}
 	mem := estadoMemoria{tamanho: uint32(unsafe.Sizeof(estadoMemoria{}))}
 	if ok, _, _ := memoriaSistema.Call(uintptr(unsafe.Pointer(&mem))); ok != 0 {
-		s.MemoriaTotal, s.MemoriaLivre = &mem.fisicaTotal, &mem.fisicaLivre
+		p.MemoriaTotal, p.MemoriaLivre = &mem.fisicaTotal, &mem.fisicaLivre
 	}
-	return s
+	return p
 }
 
 func discos() []Disco {

@@ -12,7 +12,7 @@ Ele reúne os eventos importantes de vários servidores e ajuda a responder:
 
 **O Observador só observa.** Ele não desbloqueia contas, não altera configurações e não executa comandos nos servidores.
 
-> **Situação:** em desenvolvimento inicial. O agente já lê os logs e o servidor os guarda, e já existem login com papéis e as telas de bloqueios e servidores. Já dá para instalar em laboratório, seguindo o [guia de instalação](docs/instalacao.md). Faltam a auditoria e a busca de eventos.
+> **Situação:** em desenvolvimento inicial. O agente já lê os logs e o servidor os guarda, e já existem login com papéis e as telas ao vivo do painel e dos servidores. Já dá para instalar em laboratório, seguindo o [guia de instalação](docs/instalacao.md). Faltam as ocorrências de auditoria e a exportação.
 
 ## Como vai funcionar
 

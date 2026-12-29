@@ -5,41 +5,31 @@ import { Marca } from "@/components/marca";
 import { Menu, type ItemDoMenu } from "@/components/menu";
 import { Ponto, Rotulo } from "@/components/ui";
 import { obterBd } from "@/db";
+import { situacaoRecente } from "@/lib/ao-vivo";
 import { exigirUsuario } from "@/lib/auth";
-import { dia, hora } from "@/lib/datas";
 import { DESCRICAO_PAPEIS, pode, type Permissao } from "@/lib/papeis";
-import { inicioDoPeriodo } from "@/lib/periodos";
-import { lerSituacao, tomDoServidor } from "@/lib/situacao";
+import { tomDoServidor } from "@/lib/situacao";
 
 const MENU: (ItemDoMenu & { permissao: Permissao })[] = [
   { endereco: "/", rotulo: "Painel", icone: "painel", permissao: "painel" },
-  { endereco: "/bloqueios", rotulo: "Bloqueios", icone: "bloqueios", permissao: "bloqueios" },
   { endereco: "/servidores", rotulo: "Servidores", icone: "servidores", permissao: "servidores" },
   { endereco: "/administracao/registros", rotulo: "Registros de acesso", icone: "registros", permissao: "registros" },
   { endereco: "/administracao/usuarios", rotulo: "Usuários", icone: "usuarios", permissao: "administrar" },
 ];
 
 async function SituacaoLateral() {
-  const situacao = await lerSituacao(obterBd(), inicioDoPeriodo("7d"));
-  if (situacao.length === 0) return null;
-  const ontem = inicioDoPeriodo("24h").getTime();
+  const situacao = await situacaoRecente(obterBd());
   return (
-    <section className="hidden min-h-0 flex-col gap-1 lg:flex">
-      <h2 className="px-3 pb-1">
-        <Rotulo>Último sinal</Rotulo>
-      </h2>
-      <ul className="overflow-y-auto">
-        {situacao.map((s) => (
-          <li key={s.id} className="flex items-center gap-2.5 px-3 py-1.5 text-sm">
+    <ul className="hidden max-h-[40vh] flex-col overflow-y-auto border-l border-linha lg:-mt-5 lg:ml-5 lg:flex">
+      {situacao.map((s) => (
+        <li key={s.id}>
+          <Link href={`/servidores/${s.id}`} className="flex min-h-10 items-center gap-2.5 rounded-r-lg px-3 text-sm hover:bg-realce">
             <Ponto tom={tomDoServidor(s)} />
-            <span className="min-w-0 flex-1 truncate">{s.nome}</span>
-            <span className="font-mono text-xs text-suave">
-              {!s.ultimoSinalEm ? "nunca" : s.ultimoSinalEm.getTime() > ontem ? hora(s.ultimoSinalEm) : dia(s.ultimoSinalEm)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+            <span className="min-w-0 truncate">{s.nome}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

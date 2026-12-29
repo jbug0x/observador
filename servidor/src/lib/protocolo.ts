@@ -34,6 +34,12 @@ export const esquemaLote = z.object({ eventos: z.array(z.unknown()).max(MAXIMO_E
 
 const bytes = z.number().min(0);
 
+export const esquemaPulso = z.object({
+  cpu_percentual: z.number().min(0).max(100).nullable(),
+  memoria_total_bytes: bytes.nullable(),
+  memoria_livre_bytes: bytes.nullable(),
+});
+
 export const esquemaSinal = z.object({
   versao: texto(50),
   perfil: texto(50),

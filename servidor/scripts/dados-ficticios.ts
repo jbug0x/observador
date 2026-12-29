@@ -41,10 +41,26 @@ const doDc1 = [
   evento(4740, 30, { ...maria, TargetDomainName: "PC-021", SubjectUserName: "DC01$" }),
   evento(4771, 29.5, { ...maria, IpAddress: "::ffff:192.0.2.21", Status: "0x12" }),
   evento(4767, 12, { ...maria, SubjectUserName: "suporte.teste" }),
-  // Sem computador de origem: a tela mostra o provável.
+  // Sem computador de origem.
   evento(4740, 60 * 26, { ...jose, TargetDomainName: "", SubjectUserName: "DC01$" }),
 ];
+// Um sistema ligado ao AD por LDAP, com a senha antiga. O Windows grava cada tentativa duas vezes.
+const ldap = [8, 23, 38, 53, 68].flatMap((m) => [
+  evento(4776, m, { TargetUserName: "sistema.teste", Workstation: "DC02", Status: "0xC000006A" }),
+  evento(4625, m, {
+    TargetUserName: "sistema.teste",
+    WorkstationName: "DC02",
+    IpAddress: "192.0.2.50",
+    IpPort: "50112",
+    LogonType: "3",
+    LogonProcessName: "Advapi  ",
+    ProcessName: "C:\\Windows\\System32\\lsass.exe",
+    Status: "0xC000006D",
+    SubStatus: "0xC000006A",
+  }),
+]);
 const doDc2 = [
+  ...ldap,
   evento(4740, 29.98, { ...maria, TargetDomainName: "PC-021", SubjectUserName: "DC02$" }),
   ...[3, 2, 1].map((m) =>
     evento(4776, 60 * 26 + m, { TargetUserName: "jose.teste", Workstation: "NOTE-007", Status: "0xC000006A" }),

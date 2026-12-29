@@ -8,7 +8,7 @@ O agente envia dados por HTTPS, em JSON. O servidor só confirma o recebimento: 
 
 - **Autenticação:** `Authorization: Bearer obs_...`. O servidor de origem é identificado pelo token.
 - **Compressão:** `Content-Encoding: gzip`, opcional e recomendada.
-- **Limites:** 2 MB na rede, 16 MB depois de descomprimir, 500 eventos por lote e 300 mensagens por minuto para cada servidor.
+- **Limites:** 2 MB na rede, 16 MB depois de descomprimir, 500 eventos por lote e 600 mensagens por minuto para cada servidor. O pulso tem limite próprio, de 120 por minuto.
 - **Horários:** ISO 8601 com fuso, como `2026-01-15T12:00:00.123Z`. A precisão guardada é de milissegundos.
 
 ## `POST /api/v1/agente/eventos`
@@ -84,6 +84,18 @@ Enviado uma vez por minuto.
 - `erro` diz por que o agente não consegue ler o canal, como falta de permissão. É opcional.
 - Valores que não puderam ser medidos vão como `null`. `lacunas` é opcional.
 - Resposta `200`: `{ "recebido": true }`.
+
+## `POST /api/v1/agente/pulso`
+
+Processador e memória, enviados a cada segundo para a tela ao vivo. É opcional: sem ele, a tela usa as medidas do sinal.
+
+```json
+{ "cpu_percentual": 12.5, "memoria_total_bytes": 17179869184, "memoria_livre_bytes": 8589934592 }
+```
+
+- O servidor guarda só o último minuto, em memória. Nada disso vai para o banco.
+- O agente não reenvia um pulso que falhou. O próximo já traz a medida nova.
+- Valores que não puderam ser medidos vão como `null`. Resposta `200`: `{ "recebido": true }`.
 
 ## Erros
 

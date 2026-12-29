@@ -6,8 +6,8 @@ const BOTAO = "min-h-11 rounded-lg px-4 py-2 font-medium disabled:opacity-60";
 export const BOTAO_PRINCIPAL = `${BOTAO} bg-texto text-lateral hover:bg-white`;
 export const BOTAO_DISCRETO = `${BOTAO} border border-controle hover:bg-realce`;
 
-export type Tom = "ok" | "alerta" | "falha";
-const FUNDO: Record<Tom, string> = { ok: "bg-ok", alerta: "bg-alerta", falha: "bg-falha" };
+export type Tom = "ok" | "alerta" | "falha" | "neutro";
+const FUNDO: Record<Tom, string> = { ok: "bg-ok", alerta: "bg-alerta", falha: "bg-falha", neutro: "bg-controle" };
 
 export function Ponto({ tom }: { tom: Tom }) {
   return <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${FUNDO[tom]}`} />;
@@ -64,33 +64,10 @@ export function Titulo({
 
 export function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="mb-4 max-w-xl rounded-xl bg-cartao p-5">
+    <section className="rounded-xl bg-cartao p-5">
       <h2 className="mb-4 text-lg font-medium">{titulo}</h2>
       {children}
     </section>
-  );
-}
-
-/** Bloco de destaque com rótulo em cima. O principal da tela usa a cor cheia. */
-export function Cartao({ rotulo, lado, cheio, className = "", children }: { rotulo: string; lado?: string; cheio?: boolean; className?: string; children: ReactNode }) {
-  const cor = cheio ? "bg-ok text-sobre-ok" : "bg-cartao";
-  return (
-    <section className={`flex min-w-0 flex-col justify-between gap-7 rounded-xl p-5 ${cor} ${className}`}>
-      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-        <Rotulo className={cheio ? "" : "text-suave"}>{rotulo}</Rotulo>
-        {lado && <Rotulo className={cheio ? "" : "text-suave"}>{lado}</Rotulo>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-export function Numero({ valor, unidade, pequeno }: { valor: ReactNode; unidade?: string; pequeno?: boolean }) {
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-2">
-      <span className={`leading-none font-light tracking-tighter break-all tabular-nums ${pequeno ? "text-4xl" : "text-6xl"}`}>{valor}</span>
-      {unidade && <span className="font-mono text-[13px]">{unidade}</span>}
-    </p>
   );
 }
 

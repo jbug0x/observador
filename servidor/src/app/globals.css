@@ -27,6 +27,10 @@
   :root {
     color-scheme: dark;
   }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-apagado) transparent;
+  }
   a:focus-visible,
   button:focus-visible,
   input:focus-visible,
@@ -36,5 +40,19 @@
   }
   button {
     cursor: pointer;
+  }
+}
+
+/* Listas que rolam de lado: o corte do último item já mostra que há mais. */
+@utility rolagem-escondida {
+  scrollbar-width: none;
+}
+
+@theme {
+  --animate-chegou: chegou 2.5s ease-out;
+  @keyframes chegou {
+    from {
+      background-color: color-mix(in srgb, var(--color-ok) 28%, transparent);
+    }
   }
 }

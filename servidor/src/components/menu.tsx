@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 
 const ICONES = {
   painel: "M2 2h5v5H2zM9 2h5v3H9zM9 7h5v7H9zM2 9h5v5H2z",
-  bloqueios: "M3.5 7h9v7h-9zM5.5 7V4.5a2.5 2.5 0 0 1 5 0V7",
   servidores: "M2 2.5h12V7H2zM2 9h12v4.500H2zM4.500 4.800h1M4.500 11.200h1",
   registros: "M3 3h10M3 6.500h10M3 10h10M3 13.500h6",
   usuarios: "M8 8a2.800 2.800 0 1 0 0-5.600A2.800 2.800 0 0 0 8 8zM2.500 14c.5-3 2.700-4.300 5.500-4.300s5 1.300 5.500 4.300",

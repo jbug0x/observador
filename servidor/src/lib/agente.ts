@@ -7,14 +7,17 @@ import { ErroDeCorpo, lerJson } from "./corpo";
 import { criarLimite } from "./limite";
 import { normalizar } from "./normalizar";
 import { diaUtc, garantirParticoes } from "./particoes";
-import { esquemaEvento, esquemaLote, esquemaSinal } from "./protocolo";
+import { esquemaEvento, esquemaLote, esquemaPulso, esquemaSinal } from "./protocolo";
+import { guardarPulso, usoDaMemoria } from "./pulsos";
 import { autenticarAgente } from "./servidores";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 /** Tolerância para relógio adiantado no servidor de origem. */
 const FUTURO_MAXIMO_MS = DIA_MS;
 
-const dentroDoLimite = criarLimite(300, 60_000);
+const dentroDoLimite = criarLimite(600, 60_000);
+// À parte, para o pulso de cada segundo não tirar a vez dos eventos.
+const pulsoDentroDoLimite = criarLimite(120, 60_000);
 
 const falha = (status: number, erro: string, cabecalhos?: HeadersInit) =>
   Response.json({ erro }, { status, headers: cabecalhos });
@@ -22,10 +25,10 @@ const falha = (status: number, erro: string, cabecalhos?: HeadersInit) =>
 type Tratador = (bd: Bd, servidorId: number, corpo: unknown) => Promise<Response>;
 
 /** Confere token e limite antes de ler o corpo. */
-async function atender(bd: Bd, req: Request, tratar: Tratador) {
+async function atender(bd: Bd, req: Request, tratar: Tratador, limite = dentroDoLimite) {
   const servidor = await autenticarAgente(bd, req.headers.get("authorization"));
   if (!servidor) return falha(401, "Token inválido ou revogado.");
-  if (!dentroDoLimite(servidor.id)) return falha(429, "Muitas mensagens.", { "Retry-After": "60" });
+  if (!limite(servidor.id)) return falha(429, "Muitas mensagens.", { "Retry-After": "60" });
   try {
     return await tratar(bd, servidor.id, await lerJson(req));
   } catch (erro) {
@@ -110,3 +113,22 @@ export const receberSinal = (bd: Bd, req: Request) =>
     });
     return Response.json({ recebido: true });
   });
+
+/** Processador e memória a cada segundo, só para a tela ao vivo. */
+export const receberPulso = (bd: Bd, req: Request) =>
+  atender(
+    bd,
+    req,
+    async (_, servidorId, corpo) => {
+      const lido = esquemaPulso.safeParse(corpo);
+      if (!lido.success) return falha(400, "Pulso inválido.");
+      const { cpu_percentual, memoria_total_bytes, memoria_livre_bytes } = lido.data;
+      guardarPulso(servidorId, {
+        em: Date.now(),
+        cpu: cpu_percentual,
+        memoria: usoDaMemoria(memoria_total_bytes, memoria_livre_bytes),
+      });
+      return Response.json({ recebido: true });
+    },
+    pulsoDentroDoLimite,
+  );

@@ -1,43 +1,22 @@
-import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { Bd, BdOuTransacao } from "@/db/conexao";
 import { registrosAcesso, usuarios } from "@/db/schema";
 
+/** O que aparece na tela: quem entrou, quem tentou e o que mudou nos acessos. */
 export const ACOES = {
   entrou: "Entrou",
-  entrada_recusada: "Tentativa de entrada recusada",
-  saiu: "Saiu",
-  senha_trocada: "Trocou a própria senha",
+  entrada_recusada: "Entrada recusada",
   usuario_criado: "Criou usuário",
   usuario_alterado: "Alterou usuário",
   senha_redefinida: "Redefiniu a senha de usuário",
-  bloqueios_consultados: "Consultou bloqueios",
-  bloqueio_aberto: "Abriu um bloqueio",
 } as const;
-export type Acao = keyof typeof ACOES;
+/** Ficam guardadas, sem aparecer: são rotina. */
+export type Acao = keyof typeof ACOES | "saiu" | "senha_trocada";
 
 export type Autor = { usuarioId: number | null; ip: string | null };
 
 export async function registrar(bd: BdOuTransacao, autor: Autor, acao: Acao, detalhes: Record<string, string> = {}) {
   await bd.insert(registrosAcesso).values({ ...autor, acao, detalhes });
-}
-
-const REPETICAO_MS = 5 * 60 * 1000;
-
-/** Registra uma consulta, sem repetir quando a pessoa só recarrega a mesma tela. */
-export async function registrarConsulta(bd: Bd, autor: Autor & { usuarioId: number }, acao: Acao, detalhes: Record<string, string>, repeticaoMs = REPETICAO_MS) {
-  const [repetida] = await bd
-    .select({ id: registrosAcesso.id })
-    .from(registrosAcesso)
-    .where(
-      and(
-        eq(registrosAcesso.usuarioId, autor.usuarioId),
-        eq(registrosAcesso.acao, acao),
-        sql`${registrosAcesso.detalhes} = ${JSON.stringify(detalhes)}::jsonb`,
-        gt(registrosAcesso.ocorridoEm, new Date(Date.now() - repeticaoMs)),
-      ),
-    )
-    .limit(1);
-  if (!repetida) await registrar(bd, autor, acao, detalhes);
 }
 
 export const POR_PAGINA = 50;
@@ -58,6 +37,7 @@ export async function listarRegistros(bd: Bd, filtro: { usuarioId?: number; ante
     .leftJoin(usuarios, eq(usuarios.id, registrosAcesso.usuarioId))
     .where(
       and(
+        inArray(registrosAcesso.acao, Object.keys(ACOES)),
         filtro.usuarioId ? eq(registrosAcesso.usuarioId, filtro.usuarioId) : undefined,
         filtro.antesDe ? lt(registrosAcesso.id, filtro.antesDe) : undefined,
       ),

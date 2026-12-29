@@ -33,6 +33,7 @@ type Logs interface {
 type Destino interface {
 	Eventos(ctx context.Context, lote any) (envio.Resultado, error)
 	Sinal(ctx context.Context, sinal any) error
+	Pulso(ctx context.Context, pulso any) error
 }
 
 // Ritmo reúne os tempos, reduzidos nos testes.
@@ -40,6 +41,7 @@ type Ritmo struct {
 	Consulta      time.Duration // espera quando não há eventos novos
 	EntreLotes    time.Duration // folga para não pesar no servidor observado
 	Sinal         time.Duration
+	Pulso         time.Duration // processador e memória, para a tela ao vivo
 	Nova          time.Duration // primeira nova tentativa
 	MaximaNova    time.Duration
 	Longa         time.Duration // erros que dependem de alguém agir
@@ -48,9 +50,10 @@ type Ritmo struct {
 
 // Padrao são os tempos de produção.
 var Padrao = Ritmo{
-	Consulta:      2 * time.Second,
+	Consulta:      500 * time.Millisecond,
 	EntreLotes:    300 * time.Millisecond,
 	Sinal:         time.Minute,
+	Pulso:         time.Second,
 	Nova:          time.Second,
 	MaximaNova:    time.Minute,
 	Longa:         5 * time.Minute,
@@ -68,6 +71,7 @@ type Coletor struct {
 	Destino   Destino
 	Estado    *estado.Estado
 	Medir     func() saude.Saude
+	Pulsar    func() saude.Pulso
 	Ritmo     Ritmo
 
 	mu     sync.Mutex
@@ -83,6 +87,7 @@ func (c *Coletor) Executar(ctx context.Context) {
 		grupo.Go(func() { c.acompanhar(ctx, canal, lista) })
 	}
 	grupo.Go(func() { c.sinalizar(ctx, canais) })
+	grupo.Go(func() { c.pulsar(ctx) })
 	grupo.Wait()
 }
 
@@ -242,6 +247,30 @@ func (c *Coletor) entregar(ctx context.Context, canal string, lote []eventos.Eve
 		dormir(ctx, pausa)
 	}
 	return false
+}
+
+// pulsar não insiste nem registra cada falha: o sinal de vida já faz isso, e o próximo pulso vem logo.
+func (c *Coletor) pulsar(ctx context.Context) {
+	espera := c.Ritmo.Nova
+	for ctx.Err() == nil {
+		dormir(ctx, c.Ritmo.Pulso)
+		if ctx.Err() != nil {
+			return
+		}
+		err := c.Destino.Pulso(ctx, c.Pulsar())
+		if err == nil {
+			espera = c.Ritmo.Nova
+			continue
+		}
+		var resposta *envio.Erro
+		if errors.As(err, &resposta) && resposta.Status < http.StatusInternalServerError {
+			// Servidor mais antigo, sem esta rota, ou token recusado: não adianta insistir a cada segundo.
+			dormir(ctx, c.Ritmo.Longa)
+			continue
+		}
+		dormir(ctx, espera)
+		espera = min(espera*2, c.Ritmo.MaximaNova)
+	}
 }
 
 type canalDoSinal struct {

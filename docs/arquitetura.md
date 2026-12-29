@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** etapas 2, 3 e 4 em andamento. O login, os papéis, os registros de acesso e as telas de bloqueios e servidores estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. A instalação do servidor foi testada em um Linux isolado. O agente já roda como serviço em controladores de domínio com Windows Server 2025.
+**Situação:** etapas 2, 3 e 4 em andamento. O login, os papéis, os registros de acesso e as telas ao vivo (painel e servidores) estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. A instalação do servidor foi testada em um Linux isolado. O agente já roda como serviço em controladores de domínio com Windows Server 2025.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -93,10 +93,11 @@ Cada agente usa um perfil, conforme a função do servidor:
 ### Funcionamento
 
 1. Assina os canais do Windows, filtrando pelos eventos da lista.
-2. Envia em lotes comprimidos, a cada poucos segundos.
+2. Procura eventos novos a cada meio segundo e os envia em lotes comprimidos.
 3. Só avança o marcador de leitura depois que o servidor confirma a gravação.
 4. Se o envio falhar, tenta de novo com intervalos crescentes. Os eventos continuam no log do Windows.
 5. Manda um sinal de vida por minuto, com versão, atraso da leitura e dados de saúde.
+6. Manda um pulso por segundo, só com processador e memória, para a tela ao vivo.
 
 **Limite conhecido:** se a comunicação ficar parada por mais tempo do que o log do Windows consegue guardar, eventos se perdem. O agente detecta o buraco e envia um aviso de **lacuna**, que aparece na tela. O tamanho do log de Segurança deve ser ajustado com base no volume medido.
 
@@ -173,7 +174,7 @@ Se uma GPO define `Retention` direto no registro, em `HKLM\SOFTWARE\Policies\Mic
 
 ### Cuidados na interpretação
 
-- No 4740, a máquina de origem vem no campo `TargetDomainName`, apesar do nome. Ela pode vir vazia; nesse caso, a tela mostra os IPs das falhas anteriores como **origem provável**.
+- No 4740, a máquina de origem vem no campo `TargetDomainName`, apesar do nome. Ela pode vir vazia; nesse caso, a tela diz que ela não foi informada. O log filtrado pela conta mostra as falhas anteriores e a origem delas.
 - Grupos privilegiados são reconhecidos pelo **SID**, nunca pelo nome, que muda conforme o idioma. Exemplos: Admins. do Domínio (RID 512), Administradores de Esquema (518), Administradores de Empresa (519) e Administradores (`S-1-5-32-544`).
 - Horários são gravados em UTC e exibidos no fuso configurado.
 
@@ -183,6 +184,7 @@ Se uma GPO define `Retention` direto no registro, em `HKLM\SOFTWARE\Policies\Mic
 |---|---|
 | `POST /api/v1/agente/eventos` | Lote de eventos |
 | `POST /api/v1/agente/sinal` | Sinal de vida, saúde e lacunas |
+| `POST /api/v1/agente/pulso` | Processador e memória a cada segundo |
 
 - Autenticação pelo token do servidor. O DC é identificado pelo token, não pelo que o agente declara.
 - Formato validado, com limite de tamanho antes e depois de descomprimir, e limite de frequência.
@@ -213,21 +215,25 @@ Se uma GPO define `Retention` direto no registro, em `HKLM\SOFTWARE\Policies\Mic
 
 O mesmo bloqueio pode aparecer em mais de um DC. A consulta junta os eventos 4740 do **mesmo SID**, em janela de 2 minutos e sem desbloqueio entre eles. Não há tabela de bloqueios: como tudo é montado na hora, um evento atrasado entra no lugar certo. Todos os eventos originais são mantidos, e a tela mostra em quais DCs o bloqueio foi registrado.
 
+No NTLM, o Windows grava a mesma falha duas vezes no mesmo DC: 4776 e 4625. As telas contam uma só e mantêm o 4625, que traz mais detalhes. No LDAP, o nome de computador do evento é tratado como o do próprio DC, e a origem mostrada é o endereço. No RADIUS, o 4625 não traz a origem.
+
 ## 7. Telas
 
 | Tela | Conteúdo |
 |---|---|
-| **Painel** | Bloqueados recentes, falhas de senha, alterações sensíveis, estado dos DCs |
-| **Bloqueios** | Conta, horário, origem e falhas que antecederam o bloqueio |
-| **Usuário** | Linha do tempo de uma conta |
+| **Painel** | Processador e memória de cada servidor, log ao vivo, contas bloqueadas e falhas de login por conta |
 | **Auditoria** | Mudanças em contas, grupos e políticas: quem fez, o quê e em quem |
 | **Eventos** | Busca com filtros e exportação |
-| **Servidores** | Sinal, atraso, disco, memória, serviços, lacunas |
+| **Servidores** | Todos os servidores. Ao clicar em um: processador, memória, discos, serviços, problemas e o log só dele |
 | **Administração** | Usuários, servidores, retenção, grupos vigiados, registros de acesso |
 
 Cada evento tem uma explicação em português e, para quem precisar, os dados originais. Um painel sem dados deve dizer se **nada aconteceu** ou se **o agente está sem sinal**.
 
-O Painel e a tela de Servidores se atualizam sozinhos a cada minuto, enquanto a aba estiver à vista. As fontes do visual são baixadas na montagem e servidas pelo próprio Observador: o navegador não acessa nenhum site externo.
+O **log ao vivo** reúne falhas de login, bloqueios, alterações e eventos do sistema em uma lista só, com filtro por servidor, tipo e texto (conta, computador ou IP). Não há telas separadas para bloqueios e falhas. Cada linha se abre com os detalhes e os dados originais. Alterações só aparecem para quem tem acesso à auditoria.
+
+O Painel e a tela de Servidores perguntam por novidades a cada segundo, enquanto a aba estiver à vista. Um evento costuma aparecer de 1 a 2 segundos depois de gravado pelo Windows. Discos, serviços e o menu se atualizam a cada minuto. Os últimos valores de processador e memória ficam na memória do app, que por isso roda em um só processo.
+
+As fontes do visual vêm no próprio sistema. São baixadas na montagem e servidas pelo Observador: o navegador não acessa nenhum site externo.
 
 ## 8. Acesso
 
@@ -248,7 +254,7 @@ O Painel e a tela de Servidores se atualizam sozinhos a cada minuto, enquanto a 
 - **Tentativas:** 5 por login e endereço a cada 15 minutos, e 30 por login somando todos os endereços.
 - **Sessão:** 12 horas. Trocar ou redefinir a senha e desativar o usuário encerram as sessões abertas.
 - Sempre resta ao menos um administrador ativo.
-- Consultas a dados pessoais, exportações e mudanças administrativas são registradas. O sistema não oferece forma de editar ou apagar esses registros.
+- Entradas, entradas recusadas, exportações e mudanças em usuários são registradas. Abrir uma tela não é. O sistema não oferece forma de editar ou apagar esses registros.
 
 ## 9. Privacidade
 
@@ -319,7 +325,7 @@ Testes usam eventos fictícios. **Nunca** publicar logs, nomes, IPs ou domínios
 | **1. Preparação** | Levantamento da auditoria, do tamanho dos logs e do volume nos DCs | Sabemos quais eventos existem e quantos dias o log guarda |
 | **2. Coleta** | Agente, recebimento e banco | Em laboratório, desligar o servidor e religar não perde nem duplica eventos |
 | **3. Acesso** | Login, papéis, registros de acesso e busca | Testes comprovam que cada papel só acessa o permitido |
-| **4. Bloqueios** | Tela de bloqueios e linha do tempo do usuário | Um bloqueio de teste aparece uma vez, com a origem disponível |
+| **4. Bloqueios** | Log ao vivo, com filtro por conta | Um bloqueio de teste aparece uma vez, com a origem disponível |
 | **5. Auditoria** | Contas, grupos, políticas e ocorrências | Incluir alguém em um grupo privilegiado gera ocorrência, em qualquer idioma |
 | **6. Saúde** | Medições, serviços, agente sem sinal e replicação | Parar um agente ou a replicação gera aviso |
 

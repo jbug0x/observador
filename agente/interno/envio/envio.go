@@ -20,6 +20,7 @@ import (
 const (
 	rotaEventos    = "/api/v1/agente/eventos"
 	rotaSinal      = "/api/v1/agente/sinal"
+	rotaPulso      = "/api/v1/agente/pulso"
 	maximoResposta = 1 << 20
 	esperaMaxima   = time.Hour
 )
@@ -97,6 +98,13 @@ func (c *Cliente) Eventos(ctx context.Context, lote any) (Resultado, error) {
 // Sinal envia o sinal de vida.
 func (c *Cliente) Sinal(ctx context.Context, sinal any) error {
 	return c.enviar(ctx, rotaSinal, sinal, &struct{}{})
+}
+
+// Pulso envia só processador e memória, para a tela ao vivo. Perder um não faz falta.
+func (c *Cliente) Pulso(ctx context.Context, pulso any) error {
+	ctx, cancelar := context.WithTimeout(ctx, 5*time.Second)
+	defer cancelar()
+	return c.enviar(ctx, rotaPulso, pulso, &struct{}{})
 }
 
 func (c *Cliente) enviar(ctx context.Context, rota string, corpo, resposta any) error {

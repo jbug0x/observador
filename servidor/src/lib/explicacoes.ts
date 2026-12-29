@@ -23,17 +23,126 @@ const NTLM_E_LOGON: Record<string, string> = {
 
 export const EVENTOS_DE_FALHA = [4625, 4768, 4771, 4776] as const;
 
-const ORIGEM: Record<number, string> = {
-  4625: "Logon no próprio servidor",
-  4768: "Kerberos",
-  4771: "Kerberos",
-  4776: "NTLM",
+const TIPO_DE_LOGON: Record<string, string> = {
+  "2": "No próprio servidor",
+  "3": "Acesso pela rede",
+  "4": "Tarefa agendada",
+  "5": "Serviço do Windows",
+  "7": "Desbloqueio de tela",
+  "8": "Rede, com senha em texto simples",
+  "10": "Área de trabalho remota",
 };
 
-export const tipoDaFalha = (eventoId: number) => ORIGEM[eventoId] ?? `Evento ${eventoId}`;
+/** Por onde a pessoa ou o sistema tentou entrar. */
+export function viaDaFalha(eventoId: number, dados: Record<string, string>) {
+  const processo = dados.LogonProcessName?.trim();
+  const tipoLogon = dados.LogonType;
+  if (eventoId === 4768 || eventoId === 4771) return "Kerberos";
+  if (eventoId === 4776) return "NTLM";
+  if (processo === "CHAP") return "RADIUS (Wi-Fi ou VPN)";
+  if (processo === "Advapi" && dados.ProcessName?.toLowerCase().endsWith("lsass.exe")) return "LDAP (sistema ligado ao AD)";
+  if (processo === "NtLmSsp" && tipoLogon === "3") return "NTLM, pela rede";
+  return TIPO_DE_LOGON[tipoLogon ?? ""] ?? "Logon no servidor";
+}
 
 export function motivoDaFalha(eventoId: number, codigo: string | null) {
   if (!codigo) return "Motivo não informado";
   const tabela = eventoId === 4768 || eventoId === 4771 ? KERBEROS : NTLM_E_LOGON;
   return tabela[codigo] ?? `Código ${codigo}`;
+}
+
+const TITULOS: Record<number, string> = {
+  4740: "Conta bloqueada",
+  4767: "Conta desbloqueada",
+  4720: "Conta criada",
+  4722: "Conta ativada",
+  4723: "Troca da própria senha",
+  4724: "Senha redefinida",
+  4725: "Conta desativada",
+  4726: "Conta excluída",
+  4738: "Conta alterada",
+  4781: "Conta renomeada",
+  4727: "Grupo criado",
+  4731: "Grupo criado",
+  4754: "Grupo criado",
+  4728: "Entrou em um grupo",
+  4732: "Entrou em um grupo",
+  4756: "Entrou em um grupo",
+  4729: "Saiu de um grupo",
+  4733: "Saiu de um grupo",
+  4757: "Saiu de um grupo",
+  4730: "Grupo excluído",
+  4734: "Grupo excluído",
+  4758: "Grupo excluído",
+  4719: "Política de auditoria alterada",
+  4739: "Política do domínio alterada",
+  4741: "Computador criado no AD",
+  4742: "Computador alterado no AD",
+  4743: "Computador excluído do AD",
+  5136: "Objeto do AD alterado",
+  5137: "Objeto do AD criado",
+  5141: "Objeto do AD excluído",
+  1102: "Log de Segurança apagado",
+  104: "Log do Windows apagado",
+  7045: "Serviço instalado",
+  41: "Reiniciou sem desligar corretamente",
+  6008: "Desligamento inesperado",
+  1074: "Reinício ou desligamento pedido",
+};
+const MEMBROS = new Set([4728, 4729, 4732, 4733, 4756, 4757]);
+const GRAVES = new Set([4740, 1102, 104, 41, 6008]);
+
+export type Descricao = {
+  titulo: string;
+  /** Conta, grupo, serviço ou objeto do evento. */
+  quem: string | null;
+  detalhe: string;
+  tom: "falha" | "alerta" | "ok" | "neutro";
+};
+
+/** "CN=Maria Teste,OU=..." vira "Maria Teste". */
+const nomeDoObjeto = (dn: string | undefined) => (dn && dn !== "-" ? (/^(?:CN|OU|DC)=((?:\\.|[^,])+)/i.exec(dn)?.[1] ?? dn).replace(/\\(.)/g, "$1") : null);
+
+/** Conta em uma linha o que aconteceu. */
+export function descrever(e: {
+  canal: string;
+  eventoId: number;
+  codigo: string | null;
+  alvo: string | null;
+  autor: string | null;
+  computador: string | null;
+  ip: string | null;
+  dados: Record<string, string>;
+}): Descricao {
+  const { eventoId, dados } = e;
+  const juntar = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(" · ");
+  const por = e.autor && `por ${e.autor}`;
+
+  if (e.canal === "Security" && (EVENTOS_DE_FALHA as readonly number[]).includes(eventoId)) {
+    const origem = e.computador && e.ip ? `${e.computador} (${e.ip})` : (e.computador ?? e.ip);
+    return {
+      titulo: motivoDaFalha(eventoId, e.codigo),
+      quem: e.alvo,
+      detalhe: juntar(origem ? `de ${origem}` : "origem não informada", viaDaFalha(eventoId, dados)),
+      tom: "alerta",
+    };
+  }
+  const titulo = TITULOS[eventoId] ?? `Evento ${eventoId}`;
+  const tom = GRAVES.has(eventoId) ? "falha" : e.canal === "Security" ? "ok" : "neutro";
+  if (e.canal !== "Security") {
+    if (eventoId === 7045) return { titulo, quem: dados.ServiceName ?? null, detalhe: dados.ImagePath ?? "", tom: "alerta" };
+    // O 1074 traz nomes (param1...) ou só a posição (1...), conforme a versão do Windows.
+    if (eventoId === 1074) {
+      const campo = (n: number) => dados[`param${n}`] ?? dados[n];
+      return { titulo, quem: campo(7) ?? null, detalhe: juntar(campo(5), campo(3)), tom: "alerta" };
+    }
+    return { titulo, quem: null, detalhe: "", tom };
+  }
+  if (eventoId === 4740) return { titulo, quem: e.alvo, detalhe: e.computador ? `a partir de ${e.computador}` : "computador não informado", tom };
+  if (MEMBROS.has(eventoId)) {
+    return { titulo, quem: nomeDoObjeto(dados.MemberName) ?? dados.MemberSid ?? null, detalhe: juntar(e.alvo && `grupo ${e.alvo}`, por), tom };
+  }
+  if (eventoId === 4781) return { titulo, quem: dados.OldTargetUserName ?? e.alvo, detalhe: juntar(dados.NewTargetUserName && `agora ${dados.NewTargetUserName}`, por), tom };
+  if (eventoId >= 5136 && eventoId <= 5141) return { titulo, quem: nomeDoObjeto(dados.ObjectDN), detalhe: juntar(dados.AttributeLDAPDisplayName, por), tom };
+  return { titulo, quem: e.alvo, detalhe: por ?? "", tom };
 }

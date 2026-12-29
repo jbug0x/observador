@@ -62,7 +62,7 @@ func preparar(caminho string) (*coleta.Coletor, *config.Config, error) {
 	return &coleta.Coletor{
 		Versao: versao, Perfil: cfg.Perfil, Seletores: cfg.Seletores,
 		Logs: logs{}, Destino: cliente, Estado: guardado,
-		Medir: saude.Novo(cfg.Servicos).Medir, Ritmo: coleta.Padrao,
+		Medir: saude.Novo(cfg.Servicos).Medir, Pulsar: saude.Novo(nil).Pulso, Ritmo: coleta.Padrao,
 	}, cfg, nil
 }
 
