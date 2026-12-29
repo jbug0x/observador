@@ -1,49 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import { Titulo } from "@/components/ui";
 import type { DadosAoVivo, FiltroAoVivo } from "@/lib/ao-vivo";
 import type { TipoDeEvento } from "@/lib/eventos";
 import { Log } from "./log";
-import { Bloco, CartaoDoServidor, Segmentos } from "./pecas";
+import { JanelaDeAnalise } from "./analise";
+import { Barras, Bloco, CartaoDoServidor, numero, PERIODOS, Segmentos } from "./pecas";
 import { useAoVivo } from "./usar-ao-vivo";
 import { useFiltro } from "./usar-filtro";
 
-const PERIODOS = [
-  { valor: "24h" as const, texto: "24 horas" },
-  { valor: "7d" as const, texto: "7 dias" },
-  { valor: "30d" as const, texto: "30 dias" },
-];
-const numero = (n: number) => n.toLocaleString("pt-BR");
-
 type Resumo = NonNullable<DadosAoVivo["resumo"]>;
 
-function Barras({ intervalos }: { intervalos: Resumo["intervalos"] }) {
-  const maior = Math.max(1, ...intervalos.map((i) => i.total));
-  return (
-    <div>
-      <ol className="flex h-16 items-end gap-0.5">
-        {intervalos.map((i, n) => (
-          <li
-            key={n}
-            title={`${i.rotulo}: ${numero(i.total)}`}
-            style={{ height: `${Math.max(3, (i.total / maior) * 100)}%` }}
-            className={`flex-1 rounded-xs ${i.total >= maior * 0.7 ? "bg-alerta" : "bg-apagado"}`}
-          >
-            <span className="sr-only">
-              {i.rotulo}: {i.total}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p aria-hidden="true" className="mt-1.5 flex justify-between font-mono text-xs text-suave">
-        <span>{intervalos[0]?.rotulo}</span>
-        <span>{intervalos.at(-1)?.rotulo}</span>
-      </p>
-    </div>
-  );
-}
-
-function Bloqueios({ resumo, filtrar }: { resumo: Resumo; filtrar: (conta: string) => void }) {
+function Bloqueios({ resumo, analisar }: { resumo: Resumo; analisar: (conta: string) => void }) {
   return (
     <section className="rounded-xl bg-ok p-5 text-sobre-ok">
       <h2 className="text-lg font-medium">Contas bloqueadas</h2>
@@ -55,7 +24,7 @@ function Bloqueios({ resumo, filtrar }: { resumo: Resumo; filtrar: (conta: strin
         <ul className="mt-4 divide-y divide-sobre-ok/20 text-sm">
           {resumo.ultimos.map((b) => (
             <li key={b.conta + b.quando}>
-              <button type="button" onClick={() => filtrar(b.conta)} className="w-full py-2.5 text-left hover:underline">
+              <button type="button" onClick={() => analisar(b.conta)} className="w-full py-2.5 text-left hover:underline">
                 <span className="flex justify-between gap-3">
                   <span className="truncate font-medium">{b.conta}</span>
                   <span className="font-mono text-xs whitespace-nowrap">{b.quando}</span>
@@ -74,7 +43,7 @@ function Bloqueios({ resumo, filtrar }: { resumo: Resumo; filtrar: (conta: strin
   );
 }
 
-function Falhas({ resumo, filtrar }: { resumo: Resumo; filtrar: (conta: string) => void }) {
+function Falhas({ resumo, analisar }: { resumo: Resumo; analisar: (conta: string) => void }) {
   return (
     <Bloco titulo="Falhas de login">
       <p className="mb-4 flex items-baseline gap-2">
@@ -86,7 +55,7 @@ function Falhas({ resumo, filtrar }: { resumo: Resumo; filtrar: (conta: string) 
         <ul className="mt-4 divide-y divide-linha text-sm">
           {resumo.contas.map((c) => (
             <li key={c.conta ?? ""}>
-              <button type="button" onClick={() => c.conta && filtrar(c.conta)} className="w-full py-2.5 text-left hover:bg-realce">
+              <button type="button" onClick={() => c.conta && analisar(c.conta)} className="w-full py-2.5 text-left hover:bg-realce">
                 <span className="flex justify-between gap-3">
                   <span className="truncate font-medium">{c.conta ?? "Conta não informada"}</span>
                   <span className="font-mono text-[13px]">{numero(c.total)}×</span>
@@ -107,7 +76,7 @@ function Falhas({ resumo, filtrar }: { resumo: Resumo; filtrar: (conta: string) 
 export function PainelAoVivo({ inicial, filtroInicial, tipos }: { inicial: DadosAoVivo; filtroInicial: FiltroAoVivo; tipos: TipoDeEvento[] }) {
   const { filtro, consulta, mudar } = useFiltro(filtroInicial);
   const { coleta, servidores, resumo, ...log } = useAoVivo(consulta, inicial);
-  const filtrar = (conta: string) => mudar({ q: conta, tipo: null });
+  const [analise, setAnalise] = useState<string | null>(null);
   return (
     <>
       <Titulo
@@ -122,7 +91,7 @@ export function PainelAoVivo({ inicial, filtroInicial, tipos }: { inicial: Dados
                 trocar={(servidor) => mudar({ servidor })}
               />
             )}
-            <Segmentos rotulo="Período dos totais" opcoes={PERIODOS} atual={filtro.periodo as "24h"} trocar={(periodo) => mudar({ periodo })} />
+            <Segmentos rotulo="Período dos totais" opcoes={PERIODOS} atual={filtro.periodo} trocar={(periodo) => mudar({ periodo })} />
           </div>
         }
       >
@@ -136,14 +105,17 @@ export function PainelAoVivo({ inicial, filtroInicial, tipos }: { inicial: Dados
         </div>
       )}
       <div className={`grid items-start gap-3 ${tipos.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_21rem]" : "md:grid-cols-2"}`}>
-        {tipos.length > 0 && <Log {...log} tipos={tipos} tipo={filtro.tipo} q={filtro.q} mudar={mudar} />}
+        {tipos.length > 0 && <Log {...log} tipos={tipos} tipo={filtro.tipo} q={filtro.q} mudar={mudar} analisar={setAnalise} />}
         {resumo && (
           <div className={tipos.length > 0 ? "grid gap-3 md:grid-cols-2 xl:grid-cols-1" : "contents"}>
-            <Bloqueios resumo={resumo} filtrar={filtrar} />
-            <Falhas resumo={resumo} filtrar={filtrar} />
+            <Bloqueios resumo={resumo} analisar={setAnalise} />
+            <Falhas resumo={resumo} analisar={setAnalise} />
           </div>
         )}
       </div>
+      {analise && (
+        <JanelaDeAnalise conta={analise} periodoInicial={filtro.periodo} abrir={setAnalise} filtrar={(conta) => mudar({ q: conta, tipo: null })} />
+      )}
     </>
   );
 }

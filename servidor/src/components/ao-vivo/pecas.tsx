@@ -7,6 +7,13 @@ import type { ServidorAoVivo } from "@/lib/ao-vivo";
 
 const ALTO = 90;
 
+export const PERIODOS = [
+  { valor: "24h" as const, texto: "24 horas" },
+  { valor: "7d" as const, texto: "7 dias" },
+  { valor: "30d" as const, texto: "30 dias" },
+];
+export const numero = (n: number) => n.toLocaleString("pt-BR");
+
 export function Segmentos<T extends string | number | null>({
   rotulo,
   opcoes,
@@ -112,5 +119,31 @@ export function Bloco({ titulo, lado, className = "", children }: { titulo: stri
       </div>
       {children}
     </section>
+  );
+}
+
+export function Barras({ intervalos }: { intervalos: { rotulo: string; total: number }[] }) {
+  const maior = Math.max(1, ...intervalos.map((i) => i.total));
+  return (
+    <div>
+      <ol className="flex h-16 items-end gap-0.5">
+        {intervalos.map((i, n) => (
+          <li
+            key={n}
+            title={`${i.rotulo}: ${numero(i.total)}`}
+            style={{ height: `${Math.max(3, (i.total / maior) * 100)}%` }}
+            className={`flex-1 rounded-xs ${i.total >= maior * 0.7 ? "bg-alerta" : "bg-apagado"}`}
+          >
+            <span className="sr-only">
+              {i.rotulo}: {i.total}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p aria-hidden="true" className="mt-1.5 flex justify-between font-mono text-xs text-suave">
+        <span>{intervalos[0]?.rotulo}</span>
+        <span>{intervalos.at(-1)?.rotulo}</span>
+      </p>
+    </div>
   );
 }

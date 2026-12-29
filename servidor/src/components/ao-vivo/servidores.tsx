@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Titulo } from "@/components/ui";
 import type { DadosAoVivo, FiltroAoVivo } from "@/lib/ao-vivo";
 import type { TipoDeEvento } from "@/lib/eventos";
+import { JanelaDeAnalise } from "./analise";
 import { Log } from "./log";
 import { CartaoDoServidor, notaDaMemoria, Ritmo, Uso } from "./pecas";
 import { useAoVivo } from "./usar-ao-vivo";
@@ -41,6 +42,7 @@ export function ServidorAoVivo({
 }) {
   const { filtro, consulta, mudar } = useFiltro(filtroInicial, "log");
   const { servidores, ...log } = useAoVivo(consulta, inicial);
+  const [analise, setAnalise] = useState<string | null>(null);
   const s = servidores.find((x) => x.id === id);
   if (!s) return <p>Este servidor não está mais ativo.</p>;
   return (
@@ -68,9 +70,12 @@ export function ServidorAoVivo({
         </div>
       </section>
       <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <Log {...log} tipos={tipos} tipo={filtro.tipo} q={filtro.q} mudar={mudar} />
+        <Log {...log} tipos={tipos} tipo={filtro.tipo} q={filtro.q} mudar={mudar} analisar={setAnalise} />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">{children}</div>
       </div>
+      {analise && (
+        <JanelaDeAnalise conta={analise} periodoInicial={filtro.periodo} abrir={setAnalise} filtrar={(conta) => mudar({ q: conta, tipo: null })} />
+      )}
     </>
   );
 }

@@ -231,6 +231,8 @@ Cada evento tem uma explicação em português e, para quem precisar, os dados o
 
 O **log ao vivo** reúne falhas de login, bloqueios, alterações e eventos do sistema em uma lista só, com filtro por servidor, tipo e texto (conta, computador ou IP). Não há telas separadas para bloqueios e falhas. Cada linha se abre com os detalhes e os dados originais. Alterações só aparecem para quem tem acesso à auditoria.
 
+Uma falha ou um bloqueio abre a **janela de análise** da conta: o que parece ser, o que conferir, os erros agrupados por motivo e origem, outras contas que falharam a partir do mesmo endereço e a linha do tempo. A leitura vem de regras simples em `servidor/src/lib/leitura.ts`: tentativas no mesmo instante ou em intervalos que se repetem indicam um programa, e não uma pessoa. O texto diz o que *parece* ser e nunca afirma mais do que os eventos mostram.
+
 O Painel e a tela de Servidores perguntam por novidades a cada segundo, enquanto a aba estiver à vista. Um evento costuma aparecer de 1 a 2 segundos depois de gravado pelo Windows. Discos, serviços e o menu se atualizam a cada minuto. Os últimos valores de processador e memória ficam na memória do app, que por isso roda em um só processo.
 
 As fontes do visual vêm no próprio sistema. São baixadas na montagem e servidas pelo Observador: o navegador não acessa nenhum site externo.

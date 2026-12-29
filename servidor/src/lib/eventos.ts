@@ -16,6 +16,7 @@ const lista = (ids: readonly number[]) =>
   );
 const DE_BLOQUEIO = [4740, 4767];
 const LOG_APAGADO = 1102;
+const ANALISAVEIS = new Set<number>([...EVENTOS_DE_FALHA, ...DE_BLOQUEIO]);
 
 const CONDICAO = {
   falhas: sql`(canal = 'Security' and evento_id in (${lista(EVENTOS_DE_FALHA)}))`,
@@ -42,15 +43,17 @@ export type EventoDaLista = Descricao & {
   dia: string;
   hora: string;
   servidor: string;
+  /** Conta que tentou entrar ou foi bloqueada: dá para analisar. */
+  conta: string | null;
 };
 
-export type FiltroDeEventos = { tipos: TipoDeEvento[]; servidorId?: number; texto?: string; antes?: number };
+export type FiltroDeEventos = { tipos: TipoDeEvento[]; servidorId?: number; texto?: string; conta?: string; desde?: Date; antes?: number };
 
 /**
  * Do mais recente para o mais antigo. Lê o dobro do pedido porque, no NTLM, o Windows grava a mesma
  * falha como 4776 e 4625 no mesmo servidor: só o 4625, mais completo, aparece.
  */
-export async function listarEventos(bd: Bd, { tipos, servidorId, texto, antes }: FiltroDeEventos, limite: number) {
+export async function listarEventos(bd: Bd, { tipos, servidorId, texto, conta, desde, antes }: FiltroDeEventos, limite: number) {
   if (tipos.length === 0) return [];
   const partes: SQL[] = [
     sql`(${sql.join(
@@ -60,6 +63,8 @@ export async function listarEventos(bd: Bd, { tipos, servidorId, texto, antes }:
   ];
   if (servidorId) partes.push(sql`servidor_id = ${servidorId}`);
   if (antes) partes.push(sql`ocorrido_em <= ${new Date(antes).toISOString()}::timestamptz`);
+  if (desde) partes.push(sql`ocorrido_em >= ${desde.toISOString()}::timestamptz`);
+  if (conta) partes.push(sql`lower(alvo_nome) = lower(${conta})`);
   if (texto) {
     const q = contendo(texto);
     partes.push(sql`(lower(alvo_nome) like ${q} or lower(autor_nome) like ${q} or lower(maquina) like ${q} or ip like ${q})`);
@@ -113,6 +118,7 @@ export async function listarEventos(bd: Bd, { tipos, servidorId, texto, antes }:
       dia: dia(quando),
       hora: hora(quando, true),
       servidor: l.servidor,
+      conta: l.canal === "Security" && ANALISAVEIS.has(l.evento_id) ? l.alvo_nome : null,
     };
   });
 }

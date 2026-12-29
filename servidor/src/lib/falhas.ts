@@ -10,7 +10,7 @@ const DE_FALHA = sql.join(
   sql`, `,
 );
 
-export type FiltroDeFalhas = { desde: Date; ate: Date; servidorId?: number };
+export type FiltroDeFalhas = { desde: Date; ate: Date; servidorId?: number; conta?: string };
 
 /** Validação de senha pedida por outro sistema, pelo LDAP do controlador de domínio. */
 export const POR_LDAP = sql`(evento_id = 4625 and trim(dados->>'LogonProcessName') = 'Advapi'
@@ -22,10 +22,10 @@ export const POR_LDAP = sql`(evento_id = 4625 and trim(dados->>'LogonProcessName
  *
  * No LDAP, o "computador" do evento é o próprio controlador de domínio. A origem é o endereço.
  */
-function semRepetir({ desde, ate, servidorId }: FiltroDeFalhas) {
+function semRepetir({ desde, ate, servidorId, conta }: FiltroDeFalhas) {
   return sql`(
     select * from (
-      select servidor_id, ocorrido_em, evento_id, codigo, alvo_nome, ip,
+      select servidor_id, ocorrido_em, evento_id, codigo, alvo_nome, ip, dados,
         case when ${POR_LDAP} then null else maquina end as computador,
         bool_or(evento_id = 4625) over (
           partition by servidor_id, lower(alvo_nome) order by ocorrido_em
@@ -35,6 +35,7 @@ function semRepetir({ desde, ate, servidorId }: FiltroDeFalhas) {
       where canal = 'Security' and evento_id in (${DE_FALHA})
         and ocorrido_em >= ${desde.toISOString()}::timestamptz and ocorrido_em <= ${ate.toISOString()}::timestamptz
         ${servidorId ? sql`and servidor_id = ${servidorId}` : sql``}
+        ${conta ? sql`and lower(alvo_nome) = lower(${conta})` : sql``}
     ) todas
     where not (evento_id = 4776 and tem_par)
   )`;
@@ -84,4 +85,34 @@ export async function contasComFalhas(bd: Bd, filtro: FiltroDeFalhas, limite: nu
     const [eventoId, codigo] = l.motivo.split(" ");
     return { ...l, ultima: new Date(l.ultima), eventoId: Number(eventoId), codigo: codigo || null };
   });
+}
+
+/** Cada tentativa de uma conta, da mais recente para a mais antiga. */
+export async function falhasDaConta(bd: Bd, filtro: FiltroDeFalhas & { conta: string }, limite: number) {
+  const linhas = await bd.execute<{
+    conta: string;
+    em: string;
+    evento_id: number;
+    codigo: string | null;
+    computador: string | null;
+    ip: string | null;
+    dados: Record<string, string>;
+    servidor: string;
+  }>(sql`
+    select alvo_nome as conta, ocorrido_em as em, evento_id, codigo, computador, ip, dados, s.nome as servidor
+    from ${semRepetir(filtro)} f join ${servidores} s on s.id = f.servidor_id
+    order by ocorrido_em desc
+    limit ${limite}`);
+  return linhas.map(({ evento_id, em, ...l }) => ({ ...l, eventoId: evento_id, em: new Date(em) }));
+}
+
+/** Contas que falharam a partir do mesmo endereço. */
+export async function contasDaOrigem(bd: Bd, filtro: FiltroDeFalhas, ip: string) {
+  const linhas = await bd.execute<{ conta: string; total: number }>(sql`
+    select max(alvo_nome) as conta, count(*)::int as total
+    from ${semRepetir(filtro)} f
+    where ip = ${ip} and alvo_nome is not null
+    group by lower(alvo_nome)
+    order by count(*) desc`);
+  return linhas.map((l) => ({ conta: l.conta, total: l.total }));
 }

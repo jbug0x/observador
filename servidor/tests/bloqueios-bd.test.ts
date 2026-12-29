@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, expect, inject, test } from "vitest";
 import { criarBd } from "@/db/conexao";
 import { receberEventos, receberPulso, receberSinal } from "@/lib/agente";
+import { analisarConta } from "@/lib/analise";
 import { lerAoVivo, lerFiltro, lerMaisAntigos } from "@/lib/ao-vivo";
 import { listarBloqueios } from "@/lib/bloqueios";
 import { abrirEvento, listarEventos, tiposDoPapel } from "@/lib/eventos";
@@ -203,4 +204,29 @@ test("o pulso aparece ao vivo sem ir para o banco, e a lista só volta quando mu
   expect((await lerAoVivo(bd, "tecnico", filtro, { so: "log", marca: primeira.marca })).eventos).toBeNull();
   await chega(dc1, 4767, 30);
   expect((await lerAoVivo(bd, "tecnico", filtro, { so: "log", marca: primeira.marca })).eventos).toHaveLength(2);
+});
+
+test("a análise junta as falhas da conta, as vizinhas da origem e respeita o papel", async () => {
+  for (const segundos of [900, 600, 300]) {
+    await chega(dc1, 4776, segundos, ntlm);
+    await chega(dc1, 4625, segundos, { ...ldap, IpAddress: "192.0.2.50" });
+  }
+  await chega(dc1, 4625, 200, { ...ldap, TargetUserName: "jose.teste", IpAddress: "192.0.2.50" });
+  await chega(dc1, 4625, 100, { ...ldap, TargetUserName: "maria.teste2", IpAddress: "192.0.2.60" });
+  await chega(dc1, 4724, 1000, { SubjectUserName: "suporte.teste" });
+  await chega(dc1, 4740, 250, { TargetDomainName: "PC-021" });
+
+  const analise = (await analisarConta(bd, "administrador", "MARIA.teste", "24h"))!;
+  expect(analise).toMatchObject({ conta: "maria.teste", total: 3, outras: { origem: "192.0.2.50", contas: [{ conta: "jose.teste", total: 1 }] } });
+  expect(analise.grupos).toHaveLength(1);
+  expect(analise.grupos[0]).toMatchObject({ motivo: "Senha errada", codigo: "0xc000006a", origem: "192.0.2.50", servidor: "DC01", total: 3 });
+  expect(analise.eventos.map((e) => e.titulo)).toEqual(["Conta bloqueada", "Senha errada", "Senha errada", "Senha errada", "Senha redefinida"]);
+  expect(analise.leitura!.sinais.join(" ")).toMatch(/senha da conta foi trocada/);
+
+  // O Técnico não vê alterações, nem de forma indireta.
+  const doTecnico = (await analisarConta(bd, "tecnico", "maria.teste", "24h"))!;
+  expect(doTecnico.eventos).toHaveLength(4);
+  expect(JSON.stringify(doTecnico)).not.toMatch(/trocada em|redefinida/);
+  expect(await analisarConta(bd, "consulta", "maria.teste", "24h")).toBeNull();
+  expect(await analisarConta(bd, "tecnico", "ninguem' or 1=1", "7d")).toMatchObject({ total: 0, leitura: null, eventos: [], outras: { contas: [] } });
 });

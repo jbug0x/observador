@@ -17,7 +17,10 @@ const POR_PAGINA = 80;
 const CONTAS = 6;
 const ULTIMOS_BLOQUEIOS = 3;
 
-export type FiltroAoVivo = { servidor: number | null; periodo: Periodo; tipo: TipoDeEvento | null; q: string };
+/** Os períodos oferecidos nas telas ao vivo. */
+export type PeriodoDaTela = Exclude<Periodo, "90d">;
+
+export type FiltroAoVivo = { servidor: number | null; periodo: PeriodoDaTela; tipo: TipoDeEvento | null; q: string };
 
 const TIPOS: readonly string[] = ["falhas", "bloqueios", "alteracoes", "sistema"];
 
