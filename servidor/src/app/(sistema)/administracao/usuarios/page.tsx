@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Formulario } from "@/components/formulario";
-import { Campo, Entrada, Secao, Tabela, Titulo } from "@/components/ui";
+import { Campo, Dado, Elo, Entrada, Secao, Tabela, Titulo } from "@/components/ui";
 import { obterBd } from "@/db";
 import { exigir } from "@/lib/auth";
 import { dataHora } from "@/lib/datas";
@@ -18,19 +17,19 @@ export default async function PaginaUsuarios() {
   return (
     <>
       <Titulo>Usuários</Titulo>
-      <div className="mb-10">
+      <div className="mb-8">
         <Tabela colunas={["Nome", "Login", "Papel", "Situação", "Último acesso"]}>
           {usuarios.map((u) => (
             <tr key={u.id}>
               <td>
-                <Link href={`/administracao/usuarios/${u.id}`} className="font-medium text-teal-900 underline">
+                <Elo href={`/administracao/usuarios/${u.id}`} className="font-medium">
                   {u.nome}
-                </Link>
+                </Elo>
               </td>
-              <td>{u.login}</td>
+              <Dado>{u.login}</Dado>
               <td>{DESCRICAO_PAPEIS[u.papel].rotulo}</td>
               <td>{!u.ativo ? "Desativado" : u.trocarSenha ? "Aguardando primeira senha" : "Ativo"}</td>
-              <td className="whitespace-nowrap">{u.ultimoAcessoEm ? dataHora(u.ultimoAcessoEm) : "Nunca entrou"}</td>
+              <Dado vazio="Nunca entrou">{u.ultimoAcessoEm && dataHora(u.ultimoAcessoEm)}</Dado>
             </tr>
           ))}
         </Tabela>

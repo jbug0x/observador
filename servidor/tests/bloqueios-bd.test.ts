@@ -2,7 +2,7 @@ import { afterAll, beforeEach, expect, inject, test } from "vitest";
 import { criarBd } from "@/db/conexao";
 import { registrosAcesso, usuarios } from "@/db/schema";
 import { receberEventos, receberSinal } from "@/lib/agente";
-import { abrirBloqueio, falhasDoBloqueio, listarBloqueios, origensProvaveis, totaisDoPainel } from "@/lib/bloqueios";
+import { abrirBloqueio, falhasDoBloqueio, listarBloqueios, origensProvaveis, falhasPorIntervalo } from "@/lib/bloqueios";
 import { motivoDaFalha } from "@/lib/explicacoes";
 import { registrarConsulta } from "@/lib/registros";
 import { criarServidor } from "@/lib/servidores";
@@ -95,7 +95,11 @@ test("junta falhas por SID e por nome, só do período, e aponta a origem", asyn
     { origem: "NOTE-7", vezes: 2 },
     { origem: "192.0.2.21", vezes: 1 },
   ]);
-  expect(await totaisDoPainel(bd, desde)).toEqual({ bloqueios: 1, falhas: 5 });
+  const porHora = await falhasPorIntervalo(bd, desde, new Date(agora), "hour");
+  expect(porHora.reduce((soma, h) => soma + h.total, 0)).toBe(5);
+  expect(porHora).toHaveLength(25); // a primeira e a última hora entram incompletas
+  expect(porHora[1].inicio.getTime() - porHora[0].inicio.getTime()).toBe(3600_000);
+  expect((await falhasPorIntervalo(bd, desde, new Date(agora), "day")).reduce((soma, d) => soma + d.total, 0)).toBe(5);
 });
 
 test("chave inválida ou de outro tipo de evento não abre nada", async () => {
@@ -122,7 +126,10 @@ const sinal = (canal: object = {}, livre = 50) => ({
     memoria_total_bytes: null,
     memoria_livre_bytes: null,
     discos: [{ nome: "C:", total_bytes: 100, livre_bytes: livre }],
-    servicos: [{ nome: "NTDS", estado: "parado" }],
+    servicos: [
+      { nome: "NTDS", estado: "parado" },
+      { nome: "Kdc", estado: "desconhecido" }, // sem permissão: não vira aviso
+    ],
   },
 });
 const situacaoDe = async (nome: string, quando = Date.now()) =>

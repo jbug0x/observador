@@ -7,4 +7,4 @@ export function proxy(pedido: NextRequest) {
   return NextResponse.redirect(new URL("/login", pedido.url));
 }
 
-export const config = { matcher: ["/((?!api/|_next/|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!api/|_next/|icon.svg).*)"] };

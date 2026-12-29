@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Formulario } from "@/components/formulario";
-import { Campo, Entrada, Secao, Titulo } from "@/components/ui";
+import { Campo, Elo, Entrada, Secao, Titulo } from "@/components/ui";
 import { obterBd } from "@/db";
 import { usuarios } from "@/db/schema";
 import { exigir } from "@/lib/auth";
@@ -24,10 +23,8 @@ export default async function PaginaUsuario({ params }: { params: Promise<{ id: 
   if (!usuario) notFound();
   return (
     <>
-      <p className="mb-2">
-        <Link href="/administracao/usuarios" className="text-teal-900 underline">
-          Voltar para usuários
-        </Link>
+      <p className="mb-5">
+        <Elo href="/administracao/usuarios">Voltar para usuários</Elo>
       </p>
       <Titulo descricao={`Login: ${usuario.login}`}>{usuario.nome}</Titulo>
       <Secao titulo="Dados e acesso">
@@ -36,8 +33,8 @@ export default async function PaginaUsuario({ params }: { params: Promise<{ id: 
             <Entrada name="nome" defaultValue={usuario.nome} maxLength={120} required />
           </Campo>
           <EscolhaPapel atual={usuario.papel} />
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="ativo" value="sim" defaultChecked={usuario.ativo} className="size-4" />
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" name="ativo" value="sim" defaultChecked={usuario.ativo} className="size-5 accent-ok" />
             Pode entrar no sistema
           </label>
         </Formulario>

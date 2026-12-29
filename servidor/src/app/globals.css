@@ -1,1 +1,40 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--fonte-texto), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--fonte-mono), ui-monospace, Consolas, monospace;
+}
+
+@theme {
+  --color-lateral: #101211;
+  --color-fundo: #171918;
+  --color-cartao: #1e2120;
+  --color-realce: #282c2a;
+  --color-linha: #343937;
+  --color-controle: #747a76;
+  --color-apagado: #4b524e;
+  --color-texto: #f1f2ee;
+  --color-suave: #a9ada7;
+  --color-ok: #9adbc0;
+  --color-sobre-ok: #0f2a20;
+  --color-alerta: #f0b95a;
+  --color-fundo-alerta: #35291a;
+  --color-falha: #ff9478;
+  --color-fundo-falha: #3a211b;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--color-ok);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+}

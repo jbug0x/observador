@@ -24,7 +24,7 @@ export async function registrar(bd: BdOuTransacao, autor: Autor, acao: Acao, det
 const REPETICAO_MS = 5 * 60 * 1000;
 
 /** Registra uma consulta, sem repetir quando a pessoa só recarrega a mesma tela. */
-export async function registrarConsulta(bd: Bd, autor: Autor & { usuarioId: number }, acao: Acao, detalhes: Record<string, string>) {
+export async function registrarConsulta(bd: Bd, autor: Autor & { usuarioId: number }, acao: Acao, detalhes: Record<string, string>, repeticaoMs = REPETICAO_MS) {
   const [repetida] = await bd
     .select({ id: registrosAcesso.id })
     .from(registrosAcesso)
@@ -33,7 +33,7 @@ export async function registrarConsulta(bd: Bd, autor: Autor & { usuarioId: numb
         eq(registrosAcesso.usuarioId, autor.usuarioId),
         eq(registrosAcesso.acao, acao),
         sql`${registrosAcesso.detalhes} = ${JSON.stringify(detalhes)}::jsonb`,
-        gt(registrosAcesso.ocorridoEm, new Date(Date.now() - REPETICAO_MS)),
+        gt(registrosAcesso.ocorridoEm, new Date(Date.now() - repeticaoMs)),
       ),
     )
     .limit(1);

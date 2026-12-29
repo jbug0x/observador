@@ -3,6 +3,7 @@
 import { and, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import type { Bd } from "@/db/conexao";
 import { eventos, servidores } from "@/db/schema";
+import { FUSO } from "./datas";
 import { EVENTOS_DE_FALHA } from "./explicacoes";
 
 const BLOQUEADA = 4740;
@@ -176,13 +177,28 @@ export function origensProvaveis(falhas: Falha[]) {
   return [...total].map(([origem, vezes]) => ({ origem, vezes })).sort((a, b) => b.vezes - a.vezes);
 }
 
-/** Só totais, para o painel de qualquer papel. */
-export async function totaisDoPainel(bd: Bd, desde: Date) {
-  const { bloqueios } = await listarBloqueios(bd, { desde });
-  const falhas = await bd.$count(
-    eventos,
-    and(eq(eventos.canal, "Security"), inArray(eventos.eventoId, [...EVENTOS_DE_FALHA]), gte(eventos.ocorridoEm, desde)),
-  );
-  return { bloqueios: bloqueios.length, falhas };
-}
+const DE_FALHA = sql.join(
+  EVENTOS_DE_FALHA.map((id) => sql`${id}`),
+  sql`, `,
+);
 
+/** Falhas por hora ou dia do fuso configurado, com zero onde não houve nada. A soma é o total do período. */
+export async function falhasPorIntervalo(bd: Bd, desde: Date, ate: Date, unidade: "hour" | "day") {
+  const [de, fim] = [desde.toISOString(), ate.toISOString()];
+  const passo = unidade === "hour" ? "1 hour" : "1 day";
+  const linhas = await bd.execute<{ inicio: string; total: number }>(sql`
+    with contagem as (
+      select date_trunc(${unidade}::text, ocorrido_em, ${FUSO}::text) as inicio, count(*)::int as total
+      from ${eventos}
+      where canal = 'Security' and evento_id in (${DE_FALHA})
+        and ocorrido_em >= ${de}::timestamptz and ocorrido_em <= ${fim}::timestamptz
+      group by 1
+    )
+    select serie.inicio, coalesce(contagem.total, 0) as total
+    from generate_series(
+      date_trunc(${unidade}::text, ${de}::timestamptz, ${FUSO}::text), ${fim}::timestamptz, ${passo}::interval, ${FUSO}::text
+    ) as serie(inicio)
+    left join contagem using (inicio)
+    order by 1`);
+  return linhas.map((l) => ({ inicio: new Date(l.inicio), total: Number(l.total) }));
+}

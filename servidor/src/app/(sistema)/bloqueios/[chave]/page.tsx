@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AvisoColeta } from "@/components/aviso-coleta";
-import { Tabela, Titulo } from "@/components/ui";
+import { Cartao, Dado, Elo, Numero, Ponto, Tabela, Titulo } from "@/components/ui";
 import { obterBd } from "@/db";
 import { exigir, ipDoPedido } from "@/lib/auth";
-import { abrirBloqueio, ANTES_MS, falhasDoBloqueio, MAXIMO_FALHAS, origensProvaveis } from "@/lib/bloqueios";
-import { dataHora } from "@/lib/datas";
+import { abrirBloqueio, ANTES_MS, falhasDoBloqueio, JANELA_MS, MAXIMO_FALHAS, origensProvaveis } from "@/lib/bloqueios";
+import { dataHora, dia, hora } from "@/lib/datas";
 import { motivoDaFalha, tipoDaFalha } from "@/lib/explicacoes";
 import { registrarConsulta } from "@/lib/registros";
 import { lerSituacao } from "@/lib/situacao";
@@ -28,43 +27,78 @@ export default async function PaginaBloqueio({ params }: { params: Promise<{ cha
   ]);
   const origens = origensProvaveis(falhas);
 
+  const comecoDaLinha = bloqueio.inicio.getTime() - ANTES_MS;
+  const posicao = (quando: Date) => `${((quando.getTime() - comecoDaLinha) / (ANTES_MS + JANELA_MS)) * 100}%`;
+  const antes = falhas.filter((f) => f.ocorridoEm <= bloqueio.inicio).length;
+
   return (
     <>
-      <p className="mb-2">
-        <Link href="/bloqueios" className="text-teal-900 underline">
-          Voltar para bloqueios
-        </Link>
+      <p className="mb-5">
+        <Elo href="/bloqueios">Voltar para bloqueios</Elo>
       </p>
-      <Titulo descricao={`Conta bloqueada em ${dataHora(bloqueio.inicio)}.`}>{bloqueio.conta}</Titulo>
+      <Titulo descricao={`Bloqueada em ${dataHora(bloqueio.inicio)}. Visto por ${bloqueio.servidores.join(", ")}.`}>{bloqueio.conta}</Titulo>
       <AvisoColeta situacao={situacao} />
-      <dl className="mb-8 grid max-w-2xl gap-x-6 gap-y-3 sm:grid-cols-[14rem_1fr] [&_dt]:text-slate-600">
-        <dt>Computador de origem</dt>
-        <dd>
-          {bloqueio.maquina ? (
-            <strong>{bloqueio.maquina}</strong>
-          ) : origens.length > 0 ? (
+      <div className="mb-8 grid gap-3 md:grid-cols-2 xl:grid-cols-[1.6fr_1fr_1fr]">
+        <Cartao rotulo={bloqueio.maquina || origens.length === 0 ? "Computador de origem" : "Origem provável"} cheio className="md:col-span-2 xl:col-span-1">
+          <p className="text-4xl leading-none font-light tracking-tight break-all sm:text-5xl">{bloqueio.maquina ?? origens[0]?.origem ?? "Não informado"}</p>
+          <span className="text-sm">
+            {bloqueio.maquina
+              ? "Informado pelo Windows no evento de bloqueio."
+              : origens.length > 0
+                ? "O Windows não informou. É a origem mais comum nas falhas abaixo."
+                : "O Windows não informou, e nenhuma falha mostrou a origem."}
+          </span>
+        </Cartao>
+        <Cartao rotulo="Falhas antes do bloqueio">
+          <Numero valor={`${antes}${falhas.length === MAXIMO_FALHAS ? "+" : ""}`} unidade={antes === 1 ? "registro" : "registros"} />
+          <span className="text-sm text-suave">Na meia hora anterior</span>
+        </Cartao>
+        <Cartao rotulo="Desbloqueio manual">
+          {bloqueio.desbloqueio ? (
             <>
-              <strong>Provável: {origens[0].origem}</strong>
-              <span className="block text-sm text-slate-600">O Windows não informou. É a origem mais comum nas falhas abaixo.</span>
+              <Numero valor={hora(bloqueio.desbloqueio.em)} unidade={dia(bloqueio.desbloqueio.em)} />
+              <span className="text-sm break-words text-suave">{bloqueio.desbloqueio.por ? `Por ${bloqueio.desbloqueio.por}` : "Autor não informado"}</span>
             </>
           ) : (
-            "Não informado pelo Windows"
+            <>
+              <p className="text-2xl font-light">Não registrado</p>
+              <span className="text-sm text-suave">A conta pode ter sido liberada sozinha, por tempo.</span>
+            </>
           )}
-        </dd>
-        <dt>Visto por</dt>
-        <dd>{bloqueio.servidores.join(", ")}</dd>
-        <dt>Desbloqueio manual</dt>
-        <dd>
-          {bloqueio.desbloqueio
-            ? `${dataHora(bloqueio.desbloqueio.em)}${bloqueio.desbloqueio.por ? `, por ${bloqueio.desbloqueio.por}` : ""}`
-            : "Não registrado. A conta pode ter sido liberada sozinha, por tempo."}
-        </dd>
-        <dt>SID da conta</dt>
-        <dd className="break-all">{bloqueio.sid ?? "Não informado"}</dd>
-      </dl>
+        </Cartao>
+      </div>
 
-      <h2 className="mb-1 text-lg font-semibold">Falhas de login antes do bloqueio</h2>
-      <p className="mb-3 max-w-prose text-slate-600">
+      {falhas.length > 0 && (
+        <section className="mb-8">
+          <h2 className="mb-3 text-lg font-medium">Linha do tempo</h2>
+          <div className="rounded-xl bg-cartao p-5">
+            <div aria-hidden="true" className="relative h-16">
+              <span className="absolute inset-x-0 top-1/2 h-px bg-controle" />
+              {falhas.map((f) => (
+                <span key={f.chave} title={dataHora(f.ocorridoEm)} style={{ left: posicao(f.ocorridoEm) }} className="absolute top-1/4 h-1/2 w-0.75 -translate-x-1/2 rounded-full bg-falha" />
+              ))}
+              <span title={dataHora(bloqueio.inicio)} style={{ left: posicao(bloqueio.inicio) }} className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-texto" />
+            </div>
+            <p className="mt-2 flex justify-between font-mono text-xs text-suave">
+              <span>{hora(new Date(comecoDaLinha))}</span>
+              <span>{hora(new Date(bloqueio.inicio.getTime() + JANELA_MS))}</span>
+            </p>
+            <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              <span className="flex items-center gap-2">
+                <Ponto tom="falha" />
+                Falha de login
+              </span>
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true" className="size-2 rounded-full bg-texto" />
+                Bloqueio
+              </span>
+            </p>
+          </div>
+        </section>
+      )}
+
+      <h2 className="mb-1 text-lg font-medium">Falhas de login</h2>
+      <p className="mb-3 max-w-prose text-suave">
         Da meia hora anterior até 2 minutos depois. Uma mesma tentativa pode aparecer em mais de um servidor.
       </p>
       {falhas.length === 0 ? (
@@ -82,18 +116,21 @@ export default async function PaginaBloqueio({ params }: { params: Promise<{ cha
           <Tabela colunas={["Quando", "Motivo", "Tipo", "Computador", "Endereço", "Visto por"]}>
             {falhas.map((f) => (
               <tr key={f.chave}>
-                <td className="whitespace-nowrap">{dataHora(f.ocorridoEm)}</td>
+                <Dado>{dataHora(f.ocorridoEm)}</Dado>
                 <td title={f.codigo ?? undefined}>{motivoDaFalha(f.eventoId, f.codigo)}</td>
                 <td>{tipoDaFalha(f.eventoId)}</td>
-                <td>{f.maquina ?? "Não informado"}</td>
-                <td>{f.ip ?? "Não informado"}</td>
-                <td>{f.servidor}</td>
+                <Dado>{f.maquina}</Dado>
+                <Dado>{f.ip}</Dado>
+                <Dado>{f.servidor}</Dado>
               </tr>
             ))}
           </Tabela>
           {falhas.length === MAXIMO_FALHAS && <p className="mt-2">Só as {MAXIMO_FALHAS} falhas mais recentes aparecem.</p>}
         </>
       )}
+      <p className="mt-6 text-sm text-suave">
+        SID da conta: <span className="font-mono text-[13px] break-all text-texto">{bloqueio.sid ?? "Não informado"}</span>
+      </p>
     </>
   );
 }

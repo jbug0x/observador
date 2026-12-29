@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AvisoColeta } from "@/components/aviso-coleta";
-import { Campo, Entrada, Selecao, Tabela, Titulo } from "@/components/ui";
+import { ListaDeBloqueios } from "@/components/lista-de-bloqueios";
+import { BOTAO_PRINCIPAL, Campo, Entrada, Selecao, Titulo } from "@/components/ui";
 import { obterBd } from "@/db";
 import { exigir, ipDoPedido } from "@/lib/auth";
 import { listarBloqueios } from "@/lib/bloqueios";
-import { dataHora } from "@/lib/datas";
 import { inicioDoPeriodo, lerPeriodo, PERIODOS } from "@/lib/periodos";
 import { registrarConsulta } from "@/lib/registros";
 import { lerSituacao } from "@/lib/situacao";
@@ -53,32 +52,18 @@ export default async function PaginaBloqueios({ searchParams }: { searchParams: 
             </Selecao>
           </Campo>
         </div>
-        <button className="rounded-md bg-teal-800 px-4 py-2 font-medium text-white hover:bg-teal-900">Filtrar</button>
+        <button className={BOTAO_PRINCIPAL}>Filtrar</button>
       </form>
       {bloqueios.length === 0 ? (
         <p>Nenhum bloqueio recebido {conta ? `de contas com “${conta}” ` : ""}neste período.</p>
       ) : (
         <>
-          <p className="mb-2">
+          <p className="mb-3">
             {bloqueios.length} {bloqueios.length === 1 ? "bloqueio" : "bloqueios"}
             {cortado && ". São muitos: só os mais recentes aparecem. Reduza o período para ver os demais"}
           </p>
-          <Tabela colunas={["Quando", "Conta", "Computador de origem", "Visto por", "Desbloqueio manual"]}>
-            {bloqueios.map((b) => (
-              <tr key={b.chave}>
-                <td className="whitespace-nowrap">
-                  <Link href={`/bloqueios/${b.chave}`} prefetch={false} className="font-medium text-teal-900 underline">
-                    {dataHora(b.inicio)}
-                  </Link>
-                </td>
-                <td>{b.conta}</td>
-                <td>{b.maquina ?? "Não informado"}</td>
-                <td>{b.servidores.join(", ")}</td>
-                <td>{b.desbloqueio ? dataHora(b.desbloqueio.em) : "Não registrado"}</td>
-              </tr>
-            ))}
-          </Tabela>
-          <p className="mt-3 max-w-prose text-sm text-slate-600">
+          <ListaDeBloqueios bloqueios={bloqueios} />
+          <p className="mt-3 max-w-prose text-sm text-suave">
             “Não registrado” não quer dizer que a conta continua bloqueada: o Windows não registra o desbloqueio automático, por tempo.
           </p>
         </>

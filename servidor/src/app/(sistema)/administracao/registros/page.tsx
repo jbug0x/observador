@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Tabela, Titulo } from "@/components/ui";
+import { Dado, Elo, Tabela, Titulo } from "@/components/ui";
 import { obterBd } from "@/db";
 import { exigir } from "@/lib/auth";
 import { dataHora } from "@/lib/datas";
@@ -26,7 +25,7 @@ export default async function PaginaRegistros({ searchParams }: { searchParams: 
         <Tabela colunas={["Quando", "Quem", "Ação", "Detalhes", "Endereço"]}>
           {linhas.map((r) => (
             <tr key={r.id}>
-              <td className="whitespace-nowrap">{dataHora(r.ocorridoEm)}</td>
+              <Dado>{dataHora(r.ocorridoEm)}</Dado>
               <td>{r.nome ? `${r.nome} (${r.login})` : "Não identificado"}</td>
               <td>{ACOES[r.acao as keyof typeof ACOES] ?? r.acao}</td>
               <td>
@@ -34,21 +33,17 @@ export default async function PaginaRegistros({ searchParams }: { searchParams: 
                   .map(([campo, valor]) => `${campo}: ${valor}`)
                   .join(", ")}
               </td>
-              <td>{r.ip}</td>
+              <Dado>{r.ip}</Dado>
             </tr>
           ))}
         </Tabela>
       )}
       <nav aria-label="Páginas" className="mt-4 flex gap-6">
         {antesDe && (
-          <Link href="/administracao/registros" className="text-teal-900 underline">
-            Mais recentes
-          </Link>
+          <Elo href="/administracao/registros">Mais recentes</Elo>
         )}
         {temMais && (
-          <Link href={`/administracao/registros?antes=${linhas.at(-1)!.id}`} className="text-teal-900 underline">
-            Mais antigos
-          </Link>
+          <Elo href={`/administracao/registros?antes=${linhas.at(-1)!.id}`}>Mais antigos</Elo>
         )}
       </nav>
     </>

@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, type ReactNode } from "react";
 import type { EstadoForm } from "@/lib/acoes";
+import { BOTAO_DISCRETO, BOTAO_PRINCIPAL } from "./ui";
 
 /** Formulário ligado a uma Server Action. Com erro, mantém o que foi digitado. */
 export function Formulario({
@@ -31,19 +32,17 @@ export function Formulario({
       <button
         type="submit"
         disabled={pendente}
-        className={`rounded-md px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 ${
-          discreto ? "border border-slate-400 bg-white hover:bg-slate-100" : "bg-teal-800 text-white hover:bg-teal-900"
-        }`}
+        className={discreto ? BOTAO_DISCRETO : BOTAO_PRINCIPAL}
       >
         {pendente ? "Aguarde…" : botao}
       </button>
       <div aria-live="polite">
-        {estado.erro && <p className="text-red-800">{estado.erro}</p>}
-        {estado.sucesso && <p className="text-teal-900">{estado.sucesso}</p>}
+        {estado.erro && <p className="text-falha">{estado.erro}</p>}
+        {estado.sucesso && <p className="text-ok">{estado.sucesso}</p>}
         {estado.segredo && (
-          <p className="mt-2 rounded-md border border-amber-400 bg-amber-50 p-3">
-            Senha temporária: <code className="font-mono text-lg select-all">{estado.segredo}</code>
-            <span className="mt-1 block text-sm">
+          <p className="mt-2 rounded-lg bg-fundo-alerta p-4 text-alerta">
+            Senha temporária: <code className="font-mono text-lg text-texto select-all">{estado.segredo}</code>
+            <span className="mt-1 block text-sm text-texto">
               Anote agora, ela não será mostrada de novo. A pessoa cria a própria senha no primeiro acesso.
             </span>
           </p>

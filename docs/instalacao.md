@@ -2,7 +2,7 @@
 
 O Observador tem duas partes: o **servidor**, que roda em Docker no Linux, e o **agente**, instalado em cada Windows observado. Nos exemplos, troque `observador.exemplo.local` e `EXEMPLO` pelos nomes da sua rede.
 
-**Situação:** o servidor foi testado de ponta a ponta em um Linux isolado, sem internet. O instalador do agente ainda não foi testado em um controlador de domínio: comece por um laboratório ou por um só servidor.
+**Situação:** o servidor foi testado de ponta a ponta em um Linux isolado, sem internet. O instalador do agente foi usado em controladores de domínio com Windows Server 2025. Mesmo assim, comece por um laboratório ou por um só servidor.
 
 ## O que é preciso
 

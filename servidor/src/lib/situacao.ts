@@ -6,12 +6,13 @@ import { lacunas, medicoes, servidores } from "@/db/schema";
 import { dataHora } from "./datas";
 import type { esquemaSinal } from "./protocolo";
 
+type Tom = "ok" | "alerta" | "falha";
 type Sinal = z.infer<typeof esquemaSinal>;
 export type CanalMedido = Sinal["canais"][number];
 export type SaudeMedida = Sinal["saude"];
 
 export const SEM_SINAL_MS = 5 * 60 * 1000;
-const DISCO_BAIXO = 0.1;
+export const DISCO_BAIXO = 0.1;
 const OCUPACAO_ALTA = 0.9;
 
 export type SituacaoDoServidor = {
@@ -72,7 +73,8 @@ export async function lerSituacao(bd: Bd, desde: Date, agora = Date.now()): Prom
         }
       }
       for (const servico of saude?.servicos ?? []) {
-        if (servico.estado !== "em_execucao") avisos.push(`Serviço ${servico.nome}: ${servico.estado}.`);
+        // "desconhecido" é falta de permissão do agente para consultar, não defeito do serviço.
+        if (servico.estado !== "em_execucao" && servico.estado !== "desconhecido") avisos.push(`Serviço ${servico.nome}: ${servico.estado}.`);
       }
       return {
         id: s.id,
@@ -87,4 +89,16 @@ export async function lerSituacao(bd: Bd, desde: Date, agora = Date.now()): Prom
       };
     }),
   );
+}
+
+export const tomDoServidor = (s: SituacaoDoServidor): Tom => (s.falhasDeColeta.length > 0 ? "falha" : s.avisos.length > 0 ? "alerta" : "ok");
+
+/** Uma frase sobre a coleta: um painel vazio precisa dizer se nada houve ou se falta sinal. */
+export function resumirColeta(situacao: SituacaoDoServidor[]): { tom: Tom; texto: string } {
+  const contar = (tom: Tom) => situacao.filter((s) => tomDoServidor(s) === tom).length;
+  const de = `${situacao.length} ${situacao.length === 1 ? "servidor" : "servidores"}`;
+  if (situacao.length === 0) return { tom: "alerta", texto: "Nenhum servidor cadastrado ainda" };
+  if (contar("falha") > 0) return { tom: "falha", texto: `Problema na coleta em ${contar("falha")} de ${de}` };
+  if (contar("alerta") > 0) return { tom: "alerta", texto: `${contar("alerta")} de ${de} merece${contar("alerta") > 1 ? "m" : ""} atenção` };
+  return { tom: "ok", texto: `Coleta em dia em ${de}` };
 }
