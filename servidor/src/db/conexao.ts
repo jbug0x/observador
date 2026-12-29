@@ -9,3 +9,5 @@ export function criarBd(url: string, max = 10) {
 }
 
 export type Bd = ReturnType<typeof criarBd>["bd"];
+/** Banco ou transação aberta. */
+export type BdOuTransacao = Bd | Parameters<Parameters<Bd["transaction"]>[0]>[0];

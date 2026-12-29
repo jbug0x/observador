@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** etapa 2 em andamento. O agente e o recebimento de eventos funcionam em desenvolvimento. Faltam a instalação e o teste em um servidor de laboratório.
+**Situação:** etapas 2 e 3 em andamento. O login, os papéis e os registros de acesso estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. Faltam a instalação e o teste em um servidor de laboratório.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -165,7 +165,7 @@ Quando alguém erra a senha em uma estação, o DC normalmente registra 4771 ou 
 | Authentication Policy Change | Êxito |
 | Directory Service Changes | Êxito |
 
-Aplicar por GPO na OU dos controladores de domínio, para que todos fiquem iguais.
+Aplicar por GPO na OU dos controladores de domínio, para que todos fiquem iguais. O script `infra/windows/configurar-auditoria.ps1` cria essa GPO, que também mantém as demais auditorias comuns em um DC.
 
 O log de Segurança deve estar no modo **Circular**. No modo **Retain**, o Windows para de gravar eventos novos quando o log enche. O agente verifica o modo e a ocupação do log e avisa nesse caso, pois a ausência de eventos pareceria tranquilidade.
 
@@ -241,7 +241,10 @@ Cada evento tem uma explicação em português e, para quem precisar, os dados o
 
 - A permissão é verificada no servidor em toda consulta, não apenas escondida na tela.
 - Login próprio, para funcionar mesmo com o AD fora do ar. O login pelo AD será adicional.
-- Senhas com hash forte, limite de tentativas e sessão com expiração.
+- **Senhas:** guardadas com scrypt, com mínimo de 12 caracteres. O administrador nunca escolhe a senha de alguém: o sistema gera uma temporária, trocada no primeiro acesso.
+- **Tentativas:** 5 por login e endereço a cada 15 minutos, e 30 por login somando todos os endereços.
+- **Sessão:** 12 horas. Trocar ou redefinir a senha e desativar o usuário encerram as sessões abertas.
+- Sempre resta ao menos um administrador ativo.
 - Consultas a dados pessoais, exportações e mudanças administrativas são registradas. O sistema não oferece forma de editar ou apagar esses registros.
 
 ## 9. Privacidade

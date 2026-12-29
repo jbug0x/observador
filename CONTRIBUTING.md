@@ -52,7 +52,13 @@ pnpm db:migrar
 pnpm dev
 ```
 
-O sistema abre em http://localhost:3040. Para cadastrar um servidor e receber o token do agente:
+O sistema abre em http://localhost:3040. Para criar o primeiro administrador, ou recuperar o acesso dele:
+
+```bash
+pnpm admin:criar <login> "<Nome>"
+```
+
+O comando mostra uma senha temporária, trocada no primeiro acesso. Para cadastrar um servidor e receber o token do agente:
 
 ```bash
 pnpm servidor:criar DC01

@@ -1,0 +1,154 @@
+// Regras de usuários, sem depender do Next: usadas pelas telas, pelo script e pelos testes.
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { Bd } from "@/db/conexao";
+import { PAPEIS, usuarios } from "@/db/schema";
+import { registrar, type Autor } from "./registros";
+import { conferirSenha, gerarHash, gerarSenhaTemporaria } from "./senha";
+import { abrirSessao, fecharSessoesDoUsuario } from "./sessoes";
+import { criarFreio } from "./tentativas";
+
+/** Erro que pode ser mostrado a quem está usando a tela. */
+export class ErroDeUso extends Error {}
+
+const esquemaLogin = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9._-]{3,40}$/, "Login: 3 a 40 caracteres, só letras sem acento, números, ponto, _ ou -.");
+const esquemaNome = z.string().trim().min(1, "Informe o nome.").max(120, "Nome longo demais.");
+const esquemaPapel = z.enum(PAPEIS, "Escolha um papel.");
+const esquemaSenha = z
+  .string()
+  .min(12, "A senha precisa ter pelo menos 12 caracteres.")
+  .max(200, "Senha longa demais.");
+
+export const esquemaNovoUsuario = z.object({ login: esquemaLogin, nome: esquemaNome, papel: esquemaPapel });
+export const esquemaUsuario = z.object({ nome: esquemaNome, papel: esquemaPapel, ativo: z.boolean() });
+
+function validar<T>(esquema: z.ZodType<T>, dados: unknown): T {
+  const lido = esquema.safeParse(dados);
+  if (!lido.success) throw new ErroDeUso(lido.error.issues[0]?.message ?? "Dados inválidos.");
+  return lido.data;
+}
+
+const freio = criarFreio();
+
+export async function entrar(bd: Bd, dados: { login: string; senha: string }, ip: string | null) {
+  const login = dados.login.trim().toLowerCase().slice(0, 100);
+  if (!login || !dados.senha) throw new ErroDeUso("Informe login e senha.");
+  if (!freio.permitir(login, ip)) throw new ErroDeUso("Muitas tentativas. Tente de novo em 15 minutos.");
+
+  const [usuario] = await bd.select().from(usuarios).where(eq(usuarios.login, login));
+  const certa = dados.senha.length <= 200 && (await conferirSenha(dados.senha, usuario?.senhaHash ?? null));
+  if (!usuario || !certa || !usuario.ativo) {
+    // Login desconhecido não é guardado: às vezes é a senha digitada no campo errado.
+    await registrar(bd, { usuarioId: usuario?.id ?? null, ip }, "entrada_recusada", {
+      motivo: !usuario ? "login desconhecido" : !certa ? "senha errada" : "usuário desativado",
+    });
+    throw new ErroDeUso("Login ou senha incorretos.");
+  }
+  freio.acertou(login, ip);
+  return bd.transaction(async (tx) => {
+    await tx.update(usuarios).set({ ultimoAcessoEm: new Date() }).where(eq(usuarios.id, usuario.id));
+    await registrar(tx, { usuarioId: usuario.id, ip }, "entrou");
+    return abrirSessao(tx, usuario.id);
+  });
+}
+
+/** Encerra as outras sessões e devolve uma nova. */
+export async function trocarSenha(bd: Bd, autor: Autor & { usuarioId: number }, atual: string, nova: string) {
+  validar(esquemaSenha, nova);
+  const [usuario] = await bd.select().from(usuarios).where(eq(usuarios.id, autor.usuarioId));
+  if (!usuario || !freio.permitir(`troca:${usuario.id}`, autor.ip)) {
+    throw new ErroDeUso("Muitas tentativas. Tente de novo em 15 minutos.");
+  }
+  if (atual.length > 200 || !(await conferirSenha(atual, usuario.senhaHash))) {
+    throw new ErroDeUso("A senha atual está incorreta.");
+  }
+  freio.acertou(`troca:${usuario.id}`, autor.ip);
+  if (atual === nova) throw new ErroDeUso("A nova senha precisa ser diferente da atual.");
+  if (nova.toLowerCase().includes(usuario.login)) throw new ErroDeUso("A senha não pode conter o seu login.");
+  const senhaHash = await gerarHash(nova);
+  return bd.transaction(async (tx) => {
+    await tx.update(usuarios).set({ senhaHash, trocarSenha: false }).where(eq(usuarios.id, usuario.id));
+    await fecharSessoesDoUsuario(tx, usuario.id);
+    await registrar(tx, autor, "senha_trocada");
+    return abrirSessao(tx, usuario.id);
+  });
+}
+
+export const listarUsuarios = (bd: Bd) =>
+  bd
+    .select({
+      id: usuarios.id,
+      login: usuarios.login,
+      nome: usuarios.nome,
+      papel: usuarios.papel,
+      ativo: usuarios.ativo,
+      trocarSenha: usuarios.trocarSenha,
+      ultimoAcessoEm: usuarios.ultimoAcessoEm,
+    })
+    .from(usuarios)
+    .orderBy(asc(usuarios.nome));
+
+export async function criarUsuario(bd: Bd, autor: Autor, dados: unknown) {
+  const novo = validar(esquemaNovoUsuario, dados);
+  const senha = gerarSenhaTemporaria();
+  const senhaHash = await gerarHash(senha);
+  await bd.transaction(async (tx) => {
+    const criados = await tx
+      .insert(usuarios)
+      .values({ ...novo, senhaHash })
+      .onConflictDoNothing({ target: usuarios.login })
+      .returning({ id: usuarios.id });
+    if (!criados.length) throw new ErroDeUso("Já existe um usuário com esse login.");
+    await registrar(tx, autor, "usuario_criado", { login: novo.login, papel: novo.papel });
+  });
+  return { login: novo.login, senha };
+}
+
+export async function alterarUsuario(bd: Bd, autor: Autor, id: number, dados: unknown) {
+  const novo = validar(esquemaUsuario, dados);
+  await bd.transaction(async (tx) => {
+    // Trava os administradores: duas mudanças simultâneas não podem deixar o sistema sem nenhum.
+    const administradores = await tx
+      .select({ id: usuarios.id })
+      .from(usuarios)
+      .where(and(eq(usuarios.papel, "administrador"), eq(usuarios.ativo, true)))
+      .orderBy(asc(usuarios.id))
+      .for("update");
+    const [atual] = await tx.select().from(usuarios).where(eq(usuarios.id, id)).for("update");
+    if (!atual) throw new ErroDeUso("Usuário não encontrado.");
+    const continuaAdministrador = novo.ativo && novo.papel === "administrador";
+    if (!continuaAdministrador && administradores.length === 1 && administradores[0].id === id) {
+      throw new ErroDeUso("Este é o único administrador ativo. Defina outro antes.");
+    }
+
+    const detalhes: Record<string, string> = { login: atual.login };
+    if (atual.nome !== novo.nome) detalhes.nome = `${atual.nome} → ${novo.nome}`;
+    if (atual.papel !== novo.papel) detalhes.papel = `${atual.papel} → ${novo.papel}`;
+    if (atual.ativo !== novo.ativo) detalhes.situacao = novo.ativo ? "ativado" : "desativado";
+    if (Object.keys(detalhes).length === 1) return;
+
+    await tx.update(usuarios).set(novo).where(eq(usuarios.id, id));
+    if (!novo.ativo) await fecharSessoesDoUsuario(tx, id);
+    await registrar(tx, autor, "usuario_alterado", detalhes);
+  });
+}
+
+export async function redefinirSenha(bd: Bd, autor: Autor, id: number) {
+  const senha = gerarSenhaTemporaria();
+  const senhaHash = await gerarHash(senha);
+  return bd.transaction(async (tx) => {
+    const [usuario] = await tx
+      .update(usuarios)
+      .set({ senhaHash, trocarSenha: true })
+      .where(eq(usuarios.id, id))
+      .returning({ login: usuarios.login });
+    if (!usuario) throw new ErroDeUso("Usuário não encontrado.");
+    await fecharSessoesDoUsuario(tx, id);
+    await registrar(tx, autor, "senha_redefinida", { login: usuario.login });
+    return { login: usuario.login, senha };
+  });
+}

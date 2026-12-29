@@ -14,6 +14,7 @@
     "test": "vitest run",
     "db:gerar": "drizzle-kit generate",
     "db:migrar": "tsx scripts/migrar.ts",
+    "admin:criar": "tsx scripts/criar-admin.ts",
     "servidor:criar": "tsx scripts/criar-servidor.ts"
   },
   "dependencies": {

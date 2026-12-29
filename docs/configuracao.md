@@ -19,7 +19,7 @@ Tudo o que muda de uma organização para outra fica em um destes três lugares:
 | `PORTA_HTTPS` | `443` | Porta publicada |
 | `POSTGRES_DB`, `POSTGRES_USER` | `observador` | Banco e usuário |
 | `POSTGRES_PASSWORD` | gerada na instalação | Senha do banco |
-| `SEGREDO_APP` | gerado na instalação | Protege as sessões |
+| `FUSO` | `America/Sao_Paulo` | Fuso dos horários na tela |
 
 O `.env` nunca vai para o repositório. Haverá um `.env.example` sem valores secretos.
 
@@ -67,7 +67,6 @@ O sistema central não altera esse arquivo nem amplia a coleta.
 | Opção | Padrão |
 |---|---|
 | Nome da organização e logotipo | vazio |
-| Fuso horário | `America/Sao_Paulo` |
 | Retenção de eventos | 90 dias |
 | Tempo até considerar um agente sem sinal | 5 minutos |
 | Janela para juntar o mesmo bloqueio | 2 minutos |

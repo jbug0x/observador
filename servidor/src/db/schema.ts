@@ -112,3 +112,54 @@ export const lacunas = pgTable(
   },
   (t) => [uniqueIndex("lacunas_unica").on(t.servidorId, t.canal, t.inicio)],
 );
+
+export const PAPEIS = ["administrador", "auditor", "tecnico", "consulta"] as const;
+export type Papel = (typeof PAPEIS)[number];
+
+export const usuarios = pgTable(
+  "usuarios",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    /** Sempre em minúsculas. */
+    login: text("login").notNull(),
+    nome: text("nome").notNull(),
+    senhaHash: text("senha_hash").notNull(),
+    papel: text("papel", { enum: PAPEIS }).notNull(),
+    ativo: boolean("ativo").notNull().default(true),
+    /** Senha temporária: a pessoa precisa criar a dela antes de usar o sistema. */
+    trocarSenha: boolean("trocar_senha").notNull().default(true),
+    ultimoAcessoEm: instante("ultimo_acesso_em"),
+    criadoEm: instante("criado_em").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("usuarios_login_unico").on(t.login),
+    check("usuarios_papel_valido", sql`${t.papel} in ('administrador', 'auditor', 'tecnico', 'consulta')`),
+  ],
+);
+
+export const sessoes = pgTable(
+  "sessoes",
+  {
+    /** SHA-256 do valor guardado no navegador. */
+    id: text("id").primaryKey(),
+    usuarioId: integer("usuario_id")
+      .notNull()
+      .references(() => usuarios.id),
+    expiraEm: instante("expira_em").notNull(),
+  },
+  (t) => [index("sessoes_usuario").on(t.usuarioId)],
+);
+
+/** Quem fez o quê no Observador. O sistema só acrescenta linhas aqui. */
+export const registrosAcesso = pgTable(
+  "registros_acesso",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    ocorridoEm: instante("ocorrido_em").notNull().defaultNow(),
+    usuarioId: integer("usuario_id").references(() => usuarios.id),
+    acao: text("acao").notNull(),
+    detalhes: jsonb("detalhes").$type<Record<string, string>>().notNull().default({}),
+    ip: text("ip"),
+  },
+  (t) => [index("registros_acesso_ocorrido_em").on(t.ocorridoEm), index("registros_acesso_usuario").on(t.usuarioId)],
+);

@@ -1,0 +1,156 @@
+import { desc, eq } from "drizzle-orm";
+import { afterAll, beforeEach, expect, inject, test } from "vitest";
+import { criarBd } from "@/db/conexao";
+import { PAPEIS, registrosAcesso, sessoes, usuarios } from "@/db/schema";
+import { pode, type Permissao } from "@/lib/papeis";
+import { listarRegistros } from "@/lib/registros";
+import { usuarioDaSessao } from "@/lib/sessoes";
+import { criarFreio } from "@/lib/tentativas";
+import { alterarUsuario, criarUsuario, entrar, redefinirSenha, trocarSenha } from "@/lib/usuarios";
+
+const { bd, conexao } = criarBd(inject("urlBancoTeste"));
+afterAll(() => conexao.end());
+
+const sistema = { usuarioId: null, ip: null };
+const NOVA = "uma frase bem comprida";
+let ip = 0;
+/** Cada teste usa um endereço, para um não esgotar as tentativas do outro. */
+const outroIp = () => `192.0.2.${++ip}`;
+
+beforeEach(async () => {
+  await conexao`truncate registros_acesso, sessoes, usuarios`;
+});
+
+async function criar(login: string, papel: (typeof PAPEIS)[number] = "tecnico") {
+  const { senha } = await criarUsuario(bd, sistema, { login, nome: `Pessoa ${login}`, papel });
+  const [{ id }] = await bd.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.login, login));
+  return { id, login, senha };
+}
+const ultimaAcao = async () => (await bd.select().from(registrosAcesso).orderBy(desc(registrosAcesso.id)).limit(1))[0];
+
+test("entra com a senha temporária e é obrigado a trocar", async () => {
+  const u = await criar("ana.teste");
+  const { valor } = await entrar(bd, { login: " ANA.teste ", senha: u.senha }, outroIp());
+  expect(await usuarioDaSessao(bd, valor)).toMatchObject({ login: "ana.teste", trocarSenha: true });
+
+  const nova = await trocarSenha(bd, { usuarioId: u.id, ip: null }, u.senha, NOVA);
+  expect(await usuarioDaSessao(bd, valor)).toBeNull();
+  expect(await usuarioDaSessao(bd, nova.valor)).toMatchObject({ trocarSenha: false });
+  await expect(entrar(bd, { login: u.login, senha: u.senha }, outroIp())).rejects.toThrow("incorretos");
+  await entrar(bd, { login: u.login, senha: NOVA }, outroIp());
+});
+
+test("o banco não guarda senha nem valor da sessão", async () => {
+  const u = await criar("bia.teste");
+  const { valor } = await entrar(bd, { login: u.login, senha: u.senha }, null);
+  const tudo = JSON.stringify([
+    await bd.select().from(usuarios),
+    await bd.select().from(sessoes),
+    await bd.select().from(registrosAcesso),
+  ]);
+  expect(tudo).not.toContain(u.senha);
+  expect(tudo).not.toContain(valor);
+});
+
+test("a mesma mensagem para login inexistente, senha errada e desativado", async () => {
+  const u = await criar("caio.teste");
+  await alterarUsuario(bd, sistema, u.id, { nome: "Caio", papel: "tecnico", ativo: false });
+  const erros = [];
+  for (const dados of [
+    { login: "minha-senha-secreta", senha: "x" },
+    { login: u.login, senha: "errada" },
+    { login: u.login, senha: u.senha },
+  ]) {
+    erros.push(await entrar(bd, dados, outroIp()).catch((e: Error) => e.message));
+  }
+  expect(new Set(erros)).toEqual(new Set(["Login ou senha incorretos."]));
+  // O que foi digitado no campo errado não fica gravado.
+  expect(JSON.stringify(await bd.select().from(registrosAcesso))).not.toContain("minha-senha-secreta");
+});
+
+test("desativar ou redefinir a senha derruba as sessões", async () => {
+  const u = await criar("davi.teste");
+  const a = await entrar(bd, { login: u.login, senha: u.senha }, null);
+  const { senha } = await redefinirSenha(bd, sistema, u.id);
+  expect(await usuarioDaSessao(bd, a.valor)).toBeNull();
+  const b = await entrar(bd, { login: u.login, senha }, null);
+  await alterarUsuario(bd, sistema, u.id, { nome: "Davi", papel: "tecnico", ativo: false });
+  expect(await usuarioDaSessao(bd, b.valor)).toBeNull();
+});
+
+test("sessão vencida não vale", async () => {
+  const u = await criar("eva.teste");
+  const { valor } = await entrar(bd, { login: u.login, senha: u.senha }, null);
+  await bd.update(sessoes).set({ expiraEm: new Date(Date.now() - 1000) });
+  expect(await usuarioDaSessao(bd, valor)).toBeNull();
+});
+
+test("senhas fracas são recusadas", async () => {
+  const u = await criar("fabio.teste");
+  const autor = { usuarioId: u.id, ip: null };
+  await expect(trocarSenha(bd, autor, u.senha, "curta")).rejects.toThrow("12 caracteres");
+  await expect(trocarSenha(bd, autor, u.senha, u.senha)).rejects.toThrow("diferente");
+  await expect(trocarSenha(bd, autor, u.senha, "meu fabio.teste 123")).rejects.toThrow("login");
+  await expect(trocarSenha(bd, autor, "errada", NOVA)).rejects.toThrow("incorreta");
+});
+
+test("sempre sobra um administrador, mesmo com mudanças simultâneas", async () => {
+  const a = await criar("adm.um", "administrador");
+  const b = await criar("adm.dois", "administrador");
+  const resultados = await Promise.allSettled(
+    [a, b].map((u) => alterarUsuario(bd, sistema, u.id, { nome: "X", papel: "consulta", ativo: true })),
+  );
+  expect(resultados.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  expect(await bd.$count(usuarios, eq(usuarios.papel, "administrador"))).toBe(1);
+});
+
+test("mudanças ficam registradas com autor, endereço e valores", async () => {
+  const adm = await criar("adm.teste", "administrador");
+  const u = await criar("gil.teste");
+  await alterarUsuario(bd, { usuarioId: adm.id, ip: "192.0.2.9" }, u.id, { nome: "Gil", papel: "auditor", ativo: true });
+  expect(await ultimaAcao()).toMatchObject({
+    usuarioId: adm.id,
+    ip: "192.0.2.9",
+    acao: "usuario_alterado",
+    detalhes: { login: "gil.teste", papel: "tecnico → auditor" },
+  });
+});
+
+test("login repetido ou inválido é recusado", async () => {
+  await criar("hugo.teste");
+  await expect(criarUsuario(bd, sistema, { login: "HUGO.teste", nome: "H", papel: "tecnico" })).rejects.toThrow("Já existe");
+  await expect(criarUsuario(bd, sistema, { login: "com espaço", nome: "H", papel: "tecnico" })).rejects.toThrow("Login");
+  await expect(criarUsuario(bd, sistema, { login: "ok.teste", nome: "H", papel: "deus" })).rejects.toThrow("papel");
+});
+
+test("o freio barra por endereço sem trancar a conta para os outros", () => {
+  const freio = criarFreio();
+  for (let i = 0; i < 5; i++) expect(freio.permitir("ana", "192.0.2.1", 0)).toBe(true);
+  expect(freio.permitir("ana", "192.0.2.1", 0)).toBe(false);
+  expect(freio.permitir("ana", "192.0.2.2", 0)).toBe(true);
+  expect(freio.permitir("ana", "192.0.2.1", 16 * 60 * 1000)).toBe(true);
+});
+
+test("o freio também barra tentativas vindas de muitos endereços", () => {
+  const freio = criarFreio();
+  const aceitas = Array.from({ length: 50 }, (_, i) => freio.permitir("ana", `192.0.2.${i}`, 0)).filter(Boolean);
+  expect(aceitas).toHaveLength(30);
+});
+
+test("cada papel tem só o combinado", () => {
+  const todas: Permissao[] = ["painel", "bloqueios", "servidores", "auditoria", "exportar", "registros", "administrar"];
+  const tem = Object.fromEntries(PAPEIS.map((p) => [p, todas.filter((x) => pode(p, x))]));
+  expect(tem).toEqual({
+    consulta: ["painel"],
+    tecnico: ["painel", "bloqueios", "servidores"],
+    auditor: ["painel", "bloqueios", "servidores", "auditoria", "exportar", "registros"],
+    administrador: todas,
+  });
+});
+
+test("os registros paginam sem repetir", async () => {
+  await bd.insert(registrosAcesso).values(Array.from({ length: 60 }, () => ({ acao: "entrou" })));
+  const p1 = await listarRegistros(bd, {});
+  const p2 = await listarRegistros(bd, { antesDe: p1.linhas.at(-1)!.id });
+  expect([p1.linhas.length, p1.temMais, p2.linhas.length, p2.temMais]).toEqual([50, true, 10, false]);
+});
