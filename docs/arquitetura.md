@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** etapas 2 e 3 em andamento. O login, os papéis e os registros de acesso estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. Faltam a instalação e o teste em um servidor de laboratório.
+**Situação:** etapas 2, 3 e 4 em andamento. O login, os papéis, os registros de acesso e as telas de bloqueios e servidores estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. Faltam a instalação e o teste em um servidor de laboratório.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -196,7 +196,6 @@ O log de Segurança deve estar no modo **Circular**. No modo **Retain**, o Windo
 |---|---|
 | `servidores` | nome, hash do token, ativo, versão do agente, último sinal |
 | `eventos` | servidor, canal, provedor, ID do evento, número do registro, horário, conta alvo (nome e SID), autor (nome e SID), máquina, IP, código do resultado, dados extras (`jsonb`) |
-| `bloqueios` | conta, SID, início, desbloqueio, origem, se a origem é confirmada ou provável, DCs que registraram |
 | `ocorrencias` | tipo, gravidade, resumo, situação, quem tratou, observação |
 | `medicoes` | servidor, horário, disco, memória, CPU, serviços |
 | `lacunas` | servidor, canal, período sem dados |
@@ -206,11 +205,11 @@ O log de Segurança deve estar no modo **Circular**. No modo **Retain**, o Windo
 
 - **Partições:** `eventos` é particionada por dia. Apagar dados vencidos é remover a partição, sem limpeza pesada. As partições serão criadas em SQL próprio nas migrações.
 - **Sem duplicação:** chave única em servidor + canal + número do registro + horário.
-- **Bloqueios e ocorrências** guardam uma cópia do essencial, pois podem durar mais que o evento original.
+- **Ocorrências** guardam uma cópia do essencial, pois podem durar mais que o evento original. Os bloqueios seguem a retenção dos eventos.
 
 ### Regra dos bloqueios
 
-O mesmo bloqueio pode aparecer em mais de um DC. O worker junta os eventos 4740 do **mesmo SID**, em janela curta (inicialmente 2 minutos) e sem desbloqueio entre eles. Todos os eventos originais são mantidos, e a tela mostra em quais DCs o bloqueio foi registrado.
+O mesmo bloqueio pode aparecer em mais de um DC. A consulta junta os eventos 4740 do **mesmo SID**, em janela de 2 minutos e sem desbloqueio entre eles. Não há tabela de bloqueios: como tudo é montado na hora, um evento atrasado entra no lugar certo. Todos os eventos originais são mantidos, e a tela mostra em quais DCs o bloqueio foi registrado.
 
 ## 7. Telas
 

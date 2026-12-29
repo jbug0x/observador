@@ -1,0 +1,1 @@
+CREATE INDEX "eventos_alvo_nome" ON "eventos" USING btree (lower("alvo_nome"),"ocorrido_em");

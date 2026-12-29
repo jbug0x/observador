@@ -80,6 +80,8 @@ export const eventos = pgTable(
     index("eventos_ocorrido_em").on(t.ocorridoEm),
     index("eventos_evento_id").on(t.eventoId, t.ocorridoEm),
     index("eventos_alvo_sid").on(t.alvoSid, t.ocorridoEm),
+    // O NTLM (4776) informa só o nome da conta, sem o SID.
+    index("eventos_alvo_nome").on(sql`lower(${t.alvoNome})`, t.ocorridoEm),
   ],
 );
 

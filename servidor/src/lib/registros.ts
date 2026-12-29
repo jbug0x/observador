@@ -1,4 +1,4 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import type { Bd, BdOuTransacao } from "@/db/conexao";
 import { registrosAcesso, usuarios } from "@/db/schema";
 
@@ -10,6 +10,8 @@ export const ACOES = {
   usuario_criado: "Criou usuário",
   usuario_alterado: "Alterou usuário",
   senha_redefinida: "Redefiniu a senha de usuário",
+  bloqueios_consultados: "Consultou bloqueios",
+  bloqueio_aberto: "Abriu um bloqueio",
 } as const;
 export type Acao = keyof typeof ACOES;
 
@@ -17,6 +19,25 @@ export type Autor = { usuarioId: number | null; ip: string | null };
 
 export async function registrar(bd: BdOuTransacao, autor: Autor, acao: Acao, detalhes: Record<string, string> = {}) {
   await bd.insert(registrosAcesso).values({ ...autor, acao, detalhes });
+}
+
+const REPETICAO_MS = 5 * 60 * 1000;
+
+/** Registra uma consulta, sem repetir quando a pessoa só recarrega a mesma tela. */
+export async function registrarConsulta(bd: Bd, autor: Autor & { usuarioId: number }, acao: Acao, detalhes: Record<string, string>) {
+  const [repetida] = await bd
+    .select({ id: registrosAcesso.id })
+    .from(registrosAcesso)
+    .where(
+      and(
+        eq(registrosAcesso.usuarioId, autor.usuarioId),
+        eq(registrosAcesso.acao, acao),
+        sql`${registrosAcesso.detalhes} = ${JSON.stringify(detalhes)}::jsonb`,
+        gt(registrosAcesso.ocorridoEm, new Date(Date.now() - REPETICAO_MS)),
+      ),
+    )
+    .limit(1);
+  if (!repetida) await registrar(bd, autor, acao, detalhes);
 }
 
 export const POR_PAGINA = 50;

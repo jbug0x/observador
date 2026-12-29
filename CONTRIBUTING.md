@@ -58,7 +58,13 @@ O sistema abre em http://localhost:3040. Para criar o primeiro administrador, ou
 pnpm admin:criar <login> "<Nome>"
 ```
 
-O comando mostra uma senha temporária, trocada no primeiro acesso. Para cadastrar um servidor e receber o token do agente:
+O comando mostra uma senha temporária, trocada no primeiro acesso. Para ver as telas sem um servidor Windows, carregue eventos inventados (só funciona em banco local):
+
+```bash
+pnpm dados:ficticios
+```
+
+Para cadastrar um servidor e receber o token do agente:
 
 ```bash
 pnpm servidor:criar DC01

@@ -3,8 +3,10 @@ import { acaoSair } from "@/app/login/acoes";
 import { exigirUsuario } from "@/lib/auth";
 import { DESCRICAO_PAPEIS, pode, type Permissao } from "@/lib/papeis";
 
-const MENU: { endereco: "/" | "/administracao/registros" | "/administracao/usuarios"; rotulo: string; permissao: Permissao }[] = [
+const MENU: { endereco: string; rotulo: string; permissao: Permissao }[] = [
   { endereco: "/", rotulo: "Painel", permissao: "painel" },
+  { endereco: "/bloqueios", rotulo: "Bloqueios", permissao: "bloqueios" },
+  { endereco: "/servidores", rotulo: "Servidores", permissao: "servidores" },
   { endereco: "/administracao/registros", rotulo: "Registros de acesso", permissao: "registros" },
   { endereco: "/administracao/usuarios", rotulo: "Usuários", permissao: "administrar" },
 ];
