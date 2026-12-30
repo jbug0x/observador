@@ -20,11 +20,19 @@ export const configuracoes = pgTable(
   "configuracoes",
   {
     id: integer("id").primaryKey().default(1),
+    nomeOrganizacao: text("nome_organizacao").notNull().default(""),
     retencaoDias: integer("retencao_dias").notNull().default(90),
+    semSinalMinutos: integer("sem_sinal_minutos").notNull().default(5),
+    /** Porcentagem livre abaixo da qual o disco vira aviso. */
+    discoLivreMinimo: integer("disco_livre_minimo").notNull().default(10),
+    sessaoHoras: integer("sessao_horas").notNull().default(12),
   },
   (t) => [
     check("configuracoes_linha_unica", sql`${t.id} = 1`),
     check("configuracoes_retencao_valida", sql`${t.retencaoDias} between 1 and 3650`),
+    check("configuracoes_sem_sinal_valido", sql`${t.semSinalMinutos} between 2 and 1440`),
+    check("configuracoes_disco_valido", sql`${t.discoLivreMinimo} between 1 and 50`),
+    check("configuracoes_sessao_valida", sql`${t.sessaoHoras} between 1 and 24`),
   ],
 );
 

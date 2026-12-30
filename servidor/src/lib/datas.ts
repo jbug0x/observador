@@ -26,3 +26,5 @@ export function lerLocal(texto: string) {
 export const dataHora = (data: Date) => formato.format(data);
 export const hora = (data: Date, segundos = false) => (segundos ? formatoSegundos : formatoHora).format(data);
 export const dia = (data: Date) => formatoDia.format(data);
+/** Dia e hora, sem o ano. */
+export const diaHora = (data: Date) => `${dia(data)} ${hora(data)}`;

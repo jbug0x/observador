@@ -12,9 +12,18 @@ Ele reúne os eventos importantes de vários servidores e ajuda a responder:
 
 **O Observador só observa.** Ele não desbloqueia contas, não altera configurações e não executa comandos nos servidores.
 
-> **Situação:** em desenvolvimento inicial. O agente já lê os logs e o servidor os guarda, e já existem login com papéis e as telas ao vivo do painel e dos servidores. Já dá para instalar em laboratório, seguindo o [guia de instalação](docs/instalacao.md). Faltam as ocorrências de auditoria e a exportação.
+> **Situação:** em uso com controladores de domínio Windows Server 2025, ainda antes da versão 1.0. Comece por um laboratório ou por um só servidor. Ainda não há avisos por e-mail ou mensagem.
 
-## Como vai funcionar
+## O que já faz
+
+- **Painel ao vivo:** eventos na tela 1 ou 2 segundos depois de o Windows gravá-los, com processador e memória de cada servidor.
+- **Análise de conta:** diz se as falhas parecem ser de uma pessoa ou de um programa com senha antiga, de onde vêm e o que conferir.
+- **Logs:** busca em todo o histórico, com filtros salvos e exportação para planilha.
+- **Saúde:** discos, serviços, agente sem sinal e perda de eventos.
+- **Acesso:** quatro papéis, login próprio ou pelo AD e registro de quem fez o quê.
+- **Configurações e ajuda** dentro do próprio sistema.
+
+## Como funciona
 
 Um agente leve, instalado em cada servidor Windows, lê os eventos selecionados e os envia por HTTPS. O sistema central roda em Docker, guarda os dados e mostra as telas.
 
@@ -29,21 +38,25 @@ Servidores Windows (agente) ──HTTPS──> Observador (Docker) <── naveg
 
 O sistema funciona em redes sem internet e não envia dados a terceiros.
 
+## Como começar
+
+- **Instalar:** siga o [guia de instalação](docs/instalacao.md). É preciso um Linux com Docker e um certificado interno; o guia mostra como criar um.
+- **Experimentar sem um servidor Windows:** o [ambiente de desenvolvimento](CONTRIBUTING.md#ambiente-de-desenvolvimento) traz eventos fictícios.
+
 ## Para quem é
 
 Para equipes de TI que querem uma visão clara dos seus servidores sem manter uma plataforma grande. Se você precisa correlacionar eventos de muitos tipos de sistema, conheça o Wazuh e o Graylog.
 
 ## Documentação
 
-- [Arquitetura](docs/arquitetura.md): desenho, decisões e etapas
-- [Instalação](docs/instalacao.md): servidor, certificado, agente e backup
-- [Configuração](docs/configuracao.md): opções
+- [Uso](docs/uso.md): telas, papéis e tarefas comuns
+- [Instalação](docs/instalacao.md): servidor, certificado, agente, backup e atualização
+- [Configuração](docs/configuracao.md): todas as opções
+- [Arquitetura](docs/arquitetura.md): desenho, decisões e eventos coletados
 - [Protocolo do agente](docs/protocolo.md): comunicação entre agente e servidor
 - [Como contribuir](CONTRIBUTING.md)
 - [Segurança](SECURITY.md): como relatar falhas
 - [Código de conduta](CODE_OF_CONDUCT.md)
-
-O guia de instalação será publicado com a primeira versão instalável.
 
 ## Privacidade
 

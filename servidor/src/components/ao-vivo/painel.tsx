@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { Titulo } from "@/components/ui";
+import { useState, type ReactNode } from "react";
+import { Secao, Titulo } from "@/components/ui";
 import type { DadosAoVivo, FiltroAoVivo } from "@/lib/ao-vivo";
 import type { TipoDeEvento } from "@/lib/eventos";
 import { Log } from "./log";
 import { JanelaDeAnalise } from "./analise";
-import { Barras, Bloco, CartaoDoServidor, numero, PERIODOS, Segmentos } from "./pecas";
+import { Barras, numero, PERIODOS, Segmentos, TabelaDeServidores } from "./pecas";
 import { useAoVivo } from "./usar-ao-vivo";
 import { useFiltro } from "./usar-filtro";
 
@@ -14,62 +14,56 @@ type Resumo = NonNullable<DadosAoVivo["resumo"]>;
 
 function Bloqueios({ resumo, analisar }: { resumo: Resumo; analisar: (conta: string) => void }) {
   return (
-    <section className="rounded-xl bg-ok p-5 text-sobre-ok">
-      <h2 className="text-lg font-medium">Contas bloqueadas</h2>
-      <p className="mt-3 text-6xl leading-none font-light tracking-tighter tabular-nums">
-        {numero(resumo.bloqueios)}
-        {resumo.cortado && "+"}
-      </p>
-      {resumo.ultimos.length > 0 && (
-        <ul className="mt-4 divide-y divide-sobre-ok/20 text-sm">
-          {resumo.ultimos.map((b) => (
-            <li key={b.conta + b.quando}>
-              <button type="button" onClick={() => analisar(b.conta)} className="w-full py-2.5 text-left hover:underline">
-                <span className="flex justify-between gap-3">
-                  <span className="truncate font-medium">{b.conta}</span>
-                  <span className="font-mono text-xs whitespace-nowrap">{b.quando}</span>
-                </span>
-                <span className="block break-words">
-                  {b.origem ? `De ${b.origem}, ` : ""}
-                  {b.origem ? "em" : "Em"} {b.onde}
-                  {b.liberada && ". Já desbloqueada"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <Secao titulo="Contas bloqueadas" lado={<Total>{`${numero(resumo.bloqueios)}${resumo.cortado ? " ou mais" : ""}`}</Total>}>
+      {resumo.bloqueios === 0 && <p className="text-suave">Nenhum bloqueio no período.</p>}
+      <ul className="-my-2 divide-y divide-linha">
+        {resumo.ultimos.map((b) => (
+          <li key={b.conta + b.quando}>
+            <Item titulo={b.conta} lado={b.quando} abrir={() => analisar(b.conta)}>
+              {b.origem ? `De ${b.origem}, em ${b.onde}` : `Em ${b.onde}`}
+              {b.liberada && ". Já desbloqueada"}
+            </Item>
+          </li>
+        ))}
+      </ul>
+    </Secao>
   );
 }
 
 function Falhas({ resumo, analisar }: { resumo: Resumo; analisar: (conta: string) => void }) {
   return (
-    <Bloco titulo="Falhas de login">
-      <p className="mb-4 flex items-baseline gap-2">
-        <span className="text-4xl leading-none font-light tracking-tighter tabular-nums">{numero(resumo.falhas)}</span>
-        <span className="text-sm text-suave">{resumo.falhas === 1 ? "tentativa de login" : "tentativas de login"}</span>
-      </p>
+    <Secao titulo="Falhas de login" lado={<Total>{numero(resumo.falhas)}</Total>}>
       <Barras intervalos={resumo.intervalos} />
       {resumo.contas.length > 0 && (
-        <ul className="mt-4 divide-y divide-linha text-sm">
-          {resumo.contas.map((c) => (
-            <li key={c.conta ?? ""}>
-              <button type="button" onClick={() => c.conta && analisar(c.conta)} className="w-full py-2.5 text-left hover:bg-realce">
-                <span className="flex justify-between gap-3">
-                  <span className="truncate font-medium">{c.conta ?? "Conta não informada"}</span>
-                  <span className="font-mono text-[13px]">{numero(c.total)}×</span>
-                </span>
-                <span className="block break-words text-suave">
+        <>
+          <h3 className="mt-4 mb-1 font-medium">Contas com mais falhas</h3>
+          <ul className="divide-y divide-linha">
+            {resumo.contas.map((c) => (
+              <li key={c.conta ?? ""}>
+                <Item titulo={c.conta ?? "Conta não informada"} lado={numero(c.total)} abrir={c.conta ? () => analisar(c.conta!) : undefined}>
                   {c.motivo}
                   {c.origem && `, de ${c.origem}`}, em {c.onde}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+                </Item>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-    </Bloco>
+    </Secao>
+  );
+}
+
+const Total = ({ children }: { children: string }) => <span className="font-semibold tabular-nums">{children}</span>;
+
+function Item({ titulo, lado, abrir, children }: { titulo: string; lado: string; abrir?: () => void; children: ReactNode }) {
+  return (
+    <button type="button" disabled={!abrir} onClick={abrir} className="w-full py-2 text-left enabled:hover:bg-realce">
+      <span className="flex justify-between gap-3">
+        <span className="min-w-0 font-medium wrap-anywhere">{titulo}</span>
+        <span className="whitespace-nowrap tabular-nums">{lado}</span>
+      </span>
+      <span className="block wrap-anywhere text-suave">{children}</span>
+    </button>
   );
 }
 
@@ -81,6 +75,7 @@ export function PainelAoVivo({ inicial, filtroInicial, tipos }: { inicial: Dados
     <>
       <Titulo
         estado={coleta}
+        ajuda="painel"
         acao={
           <div className="flex max-w-full flex-wrap gap-2">
             {servidores.length > 1 && (
@@ -98,16 +93,14 @@ export function PainelAoVivo({ inicial, filtroInicial, tipos }: { inicial: Dados
         Painel
       </Titulo>
       {servidores.length > 0 && (
-        <div className="mb-3 grid gap-3 md:grid-cols-2">
-          {servidores.map((s) => (
-            <CartaoDoServidor key={s.id} servidor={s} conectado={log.conectado} />
-          ))}
+        <div className="mb-4">
+          <TabelaDeServidores servidores={servidores} conectado={log.conectado} />
         </div>
       )}
-      <div className={`grid items-start gap-3 ${tipos.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_21rem]" : "md:grid-cols-2"}`}>
+      <div className={`grid items-start gap-4 ${tipos.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_21rem]" : "md:grid-cols-2"}`}>
         {tipos.length > 0 && <Log {...log} tipos={tipos} tipo={filtro.tipo} q={filtro.q} mudar={mudar} analisar={setAnalise} />}
         {resumo && (
-          <div className={tipos.length > 0 ? "grid gap-3 md:grid-cols-2 xl:grid-cols-1" : "contents"}>
+          <div className={tipos.length > 0 ? "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-1" : "contents"}>
             <Bloqueios resumo={resumo} analisar={setAnalise} />
             <Falhas resumo={resumo} analisar={setAnalise} />
           </div>

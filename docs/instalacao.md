@@ -102,7 +102,7 @@ Se o Windows recusar a execução dos scripts, libere só na janela atual: `Set-
 
 ## 6. Instalar o agente
 
-No servidor Docker, cadastre cada Windows e guarde o token, mostrado uma única vez:
+Em **Configurações**, cadastre cada Windows e copie o token, mostrado uma única vez. Também dá para cadastrar pelo servidor Docker:
 
 ```bash
 docker compose run --rm ferramentas criar-servidor DC01
@@ -145,6 +145,18 @@ A cópia é montada em separado e só substitui o banco atual se estiver inteira
 Extraia o pacote novo na mesma pasta e rode `bash instalar.sh`. Ele faz um backup antes. O `.env`, os certificados e os dados são mantidos.
 
 Nos servidores Windows, extraia o pacote novo e rode `.\instalar-agente.ps1` sem opções.
+
+### Trocar o token
+
+Em **Configurações**, abra o servidor e use **Trocar token**. No Windows, em um PowerShell como administrador, grave o novo e reinicie o agente:
+
+```powershell
+$token = Read-Host 'Token novo'
+[IO.File]::WriteAllText('C:\ProgramData\Observador\token', $token.Trim())
+Restart-Service Observador
+```
+
+Enquanto o agente está com o token antigo, os eventos esperam no log do Windows.
 
 ### Renovar o certificado
 

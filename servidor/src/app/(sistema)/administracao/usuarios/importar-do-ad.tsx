@@ -43,20 +43,20 @@ export function ImportarDoAd({ children }: { children: ReactNode }) {
       {pessoas && pessoas.length > 0 && (
         <Formulario acao={acaoImportar.bind(null, pessoas)} botao="Importar">
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">Pessoa</legend>
-            <div className="max-h-64 divide-y divide-linha overflow-y-auto rounded-lg border border-linha">
+            <legend className="mb-1 font-medium">Pessoa</legend>
+            <div className="max-h-64 divide-y divide-linha overflow-y-auto rounded border border-linha">
               {pessoas.map((p) => (
                 <label key={p.sid} className="flex min-h-11 items-center gap-3 px-3 py-2 has-enabled:cursor-pointer has-enabled:hover:bg-realce">
-                  <input type="radio" name="sid" value={p.sid} disabled={p.jaImportada} required className="size-4 shrink-0 accent-ok" />
+                  <input type="radio" name="sid" value={p.sid} disabled={p.jaImportada} required className="size-4 shrink-0 accent-acao" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{p.nome}</span>
-                    <span className="block truncate font-mono text-[13px] text-suave">{p.login}</span>
+                    <span className="block truncate text-[13px] text-suave">{p.login}</span>
                   </span>
-                  {p.jaImportada && <span className="text-sm text-suave">Já importada</span>}
+                  {p.jaImportada && <span className="text-suave">Já importada</span>}
                 </label>
               ))}
             </div>
-            <p className="mt-1.5 text-sm text-suave">Aparecem até 20 pessoas. Se faltar alguém, digite mais do nome.</p>
+            <p className="mt-1 text-[13px] text-suave">Aparecem até 20 pessoas. Se faltar alguém, digite mais do nome.</p>
           </fieldset>
           {children}
         </Formulario>

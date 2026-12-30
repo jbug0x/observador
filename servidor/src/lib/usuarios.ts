@@ -4,13 +4,12 @@ import { z } from "zod";
 import type { Bd, BdOuTransacao } from "@/db/conexao";
 import { filtrosSalvos, PAPEIS, usuarios } from "@/db/schema";
 import { abrirDiretorio, adConfigurado, type Credencial, type Diretorio, type Recusa } from "./ad";
+import { lerConfiguracoes } from "./configuracoes";
+import { ErroDeUso, validar } from "./erros";
 import { registrar, type Autor } from "./registros";
 import { conferirSenha, gerarHash, gerarSenhaTemporaria } from "./senha";
-import { abrirSessao, DURACAO_SESSAO_AD_MS, DURACAO_SESSAO_MS, fecharSessoesDoUsuario } from "./sessoes";
+import { abrirSessao, fecharSessoesDoUsuario, SESSAO_AD_HORAS } from "./sessoes";
 import { criarFreio, LIMITES_AD } from "./tentativas";
-
-/** Erro que pode ser mostrado a quem está usando a tela. */
-export class ErroDeUso extends Error {}
 
 /** Use em toda busca de usuário: quem foi removido continua na tabela. */
 export const naoRemovido = isNull(usuarios.removidoEm);
@@ -29,12 +28,6 @@ const esquemaSenha = z
 
 export const esquemaNovoUsuario = z.object({ login: esquemaLogin, nome: esquemaNome, papel: esquemaPapel });
 export const esquemaUsuario = z.object({ nome: esquemaNome, papel: esquemaPapel, ativo: z.boolean() });
-
-function validar<T>(esquema: z.ZodType<T>, dados: unknown): T {
-  const lido = esquema.safeParse(dados);
-  if (!lido.success) throw new ErroDeUso(lido.error.issues[0]?.message ?? "Dados inválidos.");
-  return lido.data;
-}
 
 const freio = criarFreio();
 const freioAd = criarFreio(LIMITES_AD);
@@ -78,7 +71,7 @@ export async function entrar(
       throw new ErroDeUso(recusa.mensagem);
     }
     freioAd.acertou(login, ip);
-    return concluirEntrada(bd, usuario.id, login, ip, DURACAO_SESSAO_AD_MS);
+    return concluirEntrada(bd, usuario.id, login, ip, SESSAO_AD_HORAS);
   }
 
   const certa = dados.senha.length <= 200 && (await conferirSenha(dados.senha, usuario?.senhaHash ?? null));
@@ -89,15 +82,16 @@ export async function entrar(
     });
     throw new ErroDeUso("Login ou senha incorretos.");
   }
-  return concluirEntrada(bd, usuario.id, login, ip, DURACAO_SESSAO_MS);
+  return concluirEntrada(bd, usuario.id, login, ip);
 }
 
-function concluirEntrada(bd: Bd, usuarioId: number, login: string, ip: string | null, duracaoMs: number) {
+async function concluirEntrada(bd: Bd, usuarioId: number, login: string, ip: string | null, maximoHoras = Infinity) {
   freio.acertou(login, ip);
+  const horas = Math.min((await lerConfiguracoes(bd)).sessaoHoras, maximoHoras);
   return bd.transaction(async (tx) => {
     await tx.update(usuarios).set({ ultimoAcessoEm: new Date() }).where(eq(usuarios.id, usuarioId));
     await registrar(tx, { usuarioId, ip }, "entrou");
-    return abrirSessao(tx, usuarioId, duracaoMs);
+    return abrirSessao(tx, usuarioId, horas);
   });
 }
 
@@ -114,11 +108,12 @@ export async function trocarSenha(bd: Bd, autor: Autor & { usuarioId: number }, 
   if (atual === nova) throw new ErroDeUso("A nova senha precisa ser diferente da atual.");
   if (nova.toLowerCase().includes(usuario.login)) throw new ErroDeUso("A senha não pode conter o seu login.");
   const senhaHash = await gerarHash(nova);
+  const { sessaoHoras } = await lerConfiguracoes(bd);
   return bd.transaction(async (tx) => {
     await tx.update(usuarios).set({ senhaHash, trocarSenha: false }).where(eq(usuarios.id, usuario.id));
     await fecharSessoesDoUsuario(tx, usuario.id);
     await registrar(tx, autor, "senha_trocada");
-    return abrirSessao(tx, usuario.id);
+    return abrirSessao(tx, usuario.id, sessaoHoras);
   });
 }
 

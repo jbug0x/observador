@@ -5,27 +5,42 @@
   --font-mono: var(--fonte-mono), ui-monospace, Consolas, monospace;
 }
 
-@theme {
-  --color-lateral: #101211;
-  --color-fundo: #171918;
-  --color-cartao: #1e2120;
-  --color-realce: #282c2a;
-  --color-linha: #343937;
-  --color-controle: #747a76;
-  --color-apagado: #4b524e;
-  --color-texto: #f1f2ee;
-  --color-suave: #a9ada7;
-  --color-ok: #9adbc0;
-  --color-sobre-ok: #0f2a20;
-  --color-alerta: #f0b95a;
-  --color-fundo-alerta: #35291a;
-  --color-falha: #ff9478;
-  --color-fundo-falha: #3a211b;
+/* Cada cor traz o valor do tema claro e o do escuro. Verde, amarelo e vermelho só indicam situação. */
+@theme static {
+  --color-fundo: light-dark(#f3f4f6, #15181c);
+  --color-cartao: light-dark(#fdfdfe, #1c2025);
+  --color-realce: light-dark(#e9ecf0, #272d34);
+  --color-linha: light-dark(#d9dde3, #313840);
+  --color-controle: light-dark(#858e9a, #737d89);
+  --color-apagado: light-dark(#b9c0c9, #4c5661);
+  --color-texto: light-dark(#1b2129, #e5e8ec);
+  --color-suave: light-dark(#56606c, #a3acb7);
+  --color-acao: light-dark(#1d5a87, #86bce2);
+  --color-sobre-acao: light-dark(#fbfcfd, #0f2130);
+  --color-fundo-acao: light-dark(#e3edf5, #20323f);
+  --color-ok: light-dark(#23794a, #6fc08e);
+  --color-alerta: light-dark(#8c5a07, #e2ae52);
+  --color-fundo-alerta: light-dark(#fbf3df, #322919);
+  --color-falha: light-dark(#b02a20, #f28d7f);
+  --color-fundo-falha: light-dark(#fbeae8, #3a2321);
+
+  --animate-chegou: chegou 2.5s ease-out;
+  @keyframes chegou {
+    from {
+      background-color: var(--color-fundo-acao);
+    }
+  }
 }
 
 @layer base {
   :root {
+    color-scheme: light;
+  }
+  :root[data-tema="escuro"] {
     color-scheme: dark;
+  }
+  :root[data-tema="sistema"] {
+    color-scheme: light dark;
   }
   * {
     scrollbar-width: thin;
@@ -34,11 +49,13 @@
   a:focus-visible,
   button:focus-visible,
   input:focus-visible,
-  select:focus-visible {
-    outline: 2px solid var(--color-ok);
+  select:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--color-acao);
     outline-offset: 2px;
   }
-  button {
+  button,
+  summary {
     cursor: pointer;
   }
 }
@@ -46,13 +63,4 @@
 /* Listas que rolam de lado: o corte do último item já mostra que há mais. */
 @utility rolagem-escondida {
   scrollbar-width: none;
-}
-
-@theme {
-  --animate-chegou: chegou 2.5s ease-out;
-  @keyframes chegou {
-    from {
-      background-color: color-mix(in srgb, var(--color-ok) 28%, transparent);
-    }
-  }
 }

@@ -3,7 +3,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 import type { Bd } from "@/db/conexao";
 import { filtrosSalvos } from "@/db/schema";
 import { escreverFiltro, lerFiltroDoLog } from "./busca";
-import { ErroDeUso } from "./usuarios";
+import { ErroDeUso } from "./erros";
 
 const MAXIMO = 30;
 const MAIOR_NOME = 60;

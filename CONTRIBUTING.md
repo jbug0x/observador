@@ -64,7 +64,7 @@ O comando mostra uma senha temporária, trocada no primeiro acesso. Para ver as 
 pnpm dados:ficticios
 ```
 
-Para cadastrar um servidor e receber o token do agente:
+Para cadastrar um servidor e receber o token do agente, use a tela **Configurações** ou:
 
 ```bash
 pnpm servidor:criar DC01

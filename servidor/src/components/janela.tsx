@@ -18,12 +18,12 @@ export function JanelaAberta({ titulo, larga, fechar, children }: { titulo: stri
       onCancel={fechar}
       // Só o fundo escuro é o próprio dialog: o conteúdo está na div.
       onMouseDown={(e) => larga && e.target === e.currentTarget && fechar()}
-      className={`m-auto max-h-[92dvh] overflow-y-auto rounded-2xl bg-cartao text-left text-texto backdrop:bg-black/70 ${larga ? "w-[min(64rem,calc(100vw-1rem))] max-w-none" : "w-[min(34rem,calc(100vw-2rem))]"}`}
+      className={`m-auto max-h-[92dvh] overflow-y-auto rounded-md border border-linha bg-cartao text-left text-texto backdrop:bg-black/50 ${larga ? "w-[min(64rem,calc(100vw-1rem))] max-w-none" : "w-[min(34rem,calc(100vw-2rem))]"}`}
     >
-      <div className="p-5 sm:p-6">
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <h2 className="min-w-0 text-2xl font-normal tracking-tight wrap-anywhere">{titulo}</h2>
-          <button type="button" className="min-h-11 rounded-lg px-3 text-sm hover:bg-realce" onClick={fechar}>
+      <div className="p-5">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">{titulo}</h2>
+          <button type="button" className="min-h-9 rounded px-3 hover:bg-realce" onClick={fechar}>
             Fechar
           </button>
         </div>

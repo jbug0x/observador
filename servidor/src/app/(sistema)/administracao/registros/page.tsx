@@ -16,7 +16,7 @@ export default async function PaginaRegistros({ searchParams }: { searchParams: 
   const { linhas, temMais } = await listarRegistros(obterBd(), { antesDe });
   return (
     <>
-      <Titulo descricao="Quem entrou no Observador e o que mudou. Estes registros não podem ser alterados pelo sistema.">
+      <Titulo ajuda="registros" descricao="Quem entrou no Observador e o que mudou. Estes registros não podem ser alterados pelo sistema.">
         Registros de acesso
       </Titulo>
       {linhas.length === 0 ? (

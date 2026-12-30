@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { Ponto, Rotulo } from "@/components/ui";
+import { Elo, Situacao, Tabela } from "@/components/ui";
 import type { ServidorAoVivo } from "@/lib/ao-vivo";
 
 const ALTO = 90;
@@ -26,14 +24,14 @@ export function Segmentos<T extends string | number | null>({
   trocar: (valor: T) => void;
 }) {
   return (
-    <div role="group" aria-label={rotulo} className="flex max-w-full gap-1 overflow-x-auto rolagem-escondida rounded-xl bg-cartao p-1">
+    <div role="group" aria-label={rotulo} className="flex max-w-full divide-x divide-controle overflow-x-auto rounded border border-controle bg-cartao rolagem-escondida">
       {opcoes.map(({ valor, texto }) => (
         <button
           key={String(valor)}
           type="button"
           aria-pressed={valor === atual}
           onClick={() => trocar(valor)}
-          className={`min-h-10 rounded-lg px-3.5 text-sm whitespace-nowrap ${valor === atual ? "bg-texto text-lateral" : "hover:bg-realce"}`}
+          className={`min-h-10 px-3 whitespace-nowrap -outline-offset-2! sm:min-h-8.5 ${valor === atual ? "bg-fundo-acao font-medium text-acao" : "hover:bg-realce"}`}
         >
           {texto}
         </button>
@@ -49,29 +47,31 @@ function Linha({ pontos, alto, className }: { pontos: (number | null)[]; alto: b
   const passo = 100 / (lidos.length - 1);
   const caminho = lidos.map((p, i) => `${i ? "L" : "M"}${(i * passo).toFixed(2)} ${(100 - p).toFixed(1)}`).join("");
   return (
-    <svg aria-hidden="true" viewBox="0 -3 100 106" preserveAspectRatio="none" className={`${className} ${alto ? "text-alerta" : "text-ok"}`}>
+    <svg aria-hidden="true" viewBox="0 -3 100 106" preserveAspectRatio="none" className={`${className} ${alto ? "text-alerta" : "text-acao"}`}>
       <path d={`${caminho}L100 100L0 100Z`} fill="currentColor" opacity="0.12" />
-      <path d={caminho} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={caminho} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
 
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} GB`;
 
-export function Uso({ rotulo, pontos, nota, grande }: { rotulo: string; pontos: (number | null)[]; nota?: string; grande?: boolean }) {
-  const valor = pontos.at(-1) ?? null;
-  const alto = valor !== null && valor >= ALTO;
+const ultimo = (pontos: (number | null)[]) => pontos.at(-1) ?? null;
+const emAlta = (valor: number | null) => valor !== null && valor >= ALTO;
+
+export function Uso({ rotulo, pontos, nota }: { rotulo: string; pontos: (number | null)[]; nota?: string }) {
+  const valor = ultimo(pontos);
+  const alto = emAlta(valor);
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <Rotulo>{rotulo}</Rotulo>
-      <p className="flex items-baseline gap-1.5">
-        <span className={`leading-none font-light tracking-tighter tabular-nums ${grande ? "text-6xl" : "text-4xl"} ${alto ? "text-alerta" : ""}`}>
-          {valor === null ? "–" : Math.round(valor)}
-        </span>
-        <span className="font-mono text-[13px]">%</span>
-        {nota && <span className="ml-auto truncate text-xs text-suave">{nota}</span>}
+    <div className="min-w-0">
+      <p className="mb-2 flex items-baseline gap-2">
+        <span className="font-medium">{rotulo}</span>
+        <span className={`font-semibold tabular-nums ${alto ? "text-alerta" : ""}`}>{valor === null ? "Sem dados" : `${Math.round(valor)}%`}</span>
+        {nota && <span className="text-suave">{nota}</span>}
       </p>
-      <Linha pontos={pontos} alto={alto} className={`w-full ${grande ? "h-24" : "h-10"}`} />
+      <div className="border-y border-linha">
+        <Linha pontos={pontos} alto={alto} className="h-24 w-full" />
+      </div>
     </div>
   );
 }
@@ -80,45 +80,53 @@ export const notaDaMemoria = (s: ServidorAoVivo) => (s.memoriaTotal ? `de ${gb(s
 
 /** Diz de quando são as medidas: a cada segundo ou, com o agente antigo, a cada minuto. */
 export function Ritmo({ servidor, conectado }: { servidor: ServidorAoVivo; conectado: boolean }) {
-  if (!conectado) return <Rotulo className="text-alerta">Reconectando…</Rotulo>;
-  if (!servidor.ultimoSinal) return <Rotulo>Sem dados</Rotulo>;
-  return servidor.aoVivo ? <Rotulo className="text-ok">Ao vivo</Rotulo> : <Rotulo>Por minuto</Rotulo>;
+  if (!conectado) return <Situacao tom="alerta">Reconectando…</Situacao>;
+  if (!servidor.ultimoSinal) return <Situacao tom="neutro">Sem dados</Situacao>;
+  return <span className="text-suave">{servidor.aoVivo ? "Medido a cada segundo" : "Medido a cada minuto"}</span>;
 }
 
-export function CartaoDoServidor({ servidor: s, conectado, completo }: { servidor: ServidorAoVivo; conectado: boolean; completo?: boolean }) {
-  const problemas = completo ? s.problemas : s.problemas.slice(0, 1);
+function CelulaDeUso({ pontos }: { pontos: (number | null)[] }) {
+  const valor = ultimo(pontos);
+  const alto = emAlta(valor);
   return (
-    <Link href={`/servidores/${s.id}`} className="group flex min-w-0 flex-col gap-5 rounded-xl bg-cartao p-5 hover:bg-realce">
-      <span className="flex items-center gap-2.5">
-        <Ponto tom={s.tom} />
-        <span className="min-w-0 flex-1 truncate text-lg font-medium underline-offset-4 group-hover:underline">{s.nome}</span>
-        <Ritmo servidor={s} conectado={conectado} />
-      </span>
-      <div className="grid grid-cols-2 gap-6">
-        <Uso rotulo="Processador" pontos={s.cpu} />
-        <Uso rotulo="Memória" pontos={s.memoria} nota={notaDaMemoria(s)} />
-      </div>
-      {problemas.length > 0 && (
-        <ul className={`space-y-1 text-sm ${s.tom === "falha" ? "text-falha" : "text-alerta"}`}>
-          {problemas.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-          {!completo && s.problemas.length > 1 && <li className="text-suave">e mais {s.problemas.length - 1}</li>}
-        </ul>
-      )}
-    </Link>
+    <span className="flex items-center gap-3">
+      <span className={`w-10 text-right tabular-nums ${alto ? "font-medium text-alerta" : ""}`}>{valor === null ? "–" : `${Math.round(valor)}%`}</span>
+      <Linha pontos={pontos} alto={alto} className="h-6 w-28" />
+    </span>
   );
 }
 
-export function Bloco({ titulo, lado, className = "", children }: { titulo: string; lado?: ReactNode; className?: string; children: ReactNode }) {
+const SITUACAO = { ok: "Normal", alerta: "Atenção", falha: "Problema na coleta" };
+
+export function TabelaDeServidores({ servidores, conectado, completa }: { servidores: ServidorAoVivo[]; conectado: boolean; completa?: boolean }) {
   return (
-    <section className={`min-w-0 rounded-xl bg-cartao p-5 ${className}`}>
-      <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-medium">{titulo}</h2>
-        {lado}
-      </div>
-      {children}
-    </section>
+    <Tabela colunas={["Servidor", "Situação", "Processador", "Memória", "Último sinal"]}>
+      {servidores.map((s) => (
+        <tr key={s.id}>
+          <td>
+            <Elo href={`/servidores/${s.id}`} className="font-medium text-acao">
+              {s.nome}
+            </Elo>
+          </td>
+          <td className="min-w-56">
+            <Situacao tom={s.tom}>{SITUACAO[s.tom]}</Situacao>
+            {(completa ? s.problemas : s.problemas.slice(0, 1)).map((p) => (
+              <span key={p} className="block pl-4 text-suave">
+                {p}
+              </span>
+            ))}
+            {!completa && s.problemas.length > 1 && <span className="block pl-4 text-suave">e mais {s.problemas.length - 1}</span>}
+          </td>
+          <td>
+            <CelulaDeUso pontos={s.cpu} />
+          </td>
+          <td>
+            <CelulaDeUso pontos={s.memoria} />
+          </td>
+          <td className="whitespace-nowrap tabular-nums">{conectado ? (s.ultimoSinal ?? "Nunca enviou") : "Reconectando…"}</td>
+        </tr>
+      ))}
+    </Tabela>
   );
 }
 
@@ -126,21 +134,19 @@ export function Barras({ intervalos }: { intervalos: { rotulo: string; total: nu
   const maior = Math.max(1, ...intervalos.map((i) => i.total));
   return (
     <div>
-      <ol className="flex h-16 items-end gap-0.5">
+      <p aria-hidden="true" className="mb-1 text-right text-[13px] text-suave tabular-nums">
+        Pico: {numero(maior === 1 && intervalos.every((i) => i.total === 0) ? 0 : maior)}
+      </p>
+      <ol className="flex h-20 items-end gap-px border-y border-linha">
         {intervalos.map((i, n) => (
-          <li
-            key={n}
-            title={`${i.rotulo}: ${numero(i.total)}`}
-            style={{ height: `${Math.max(3, (i.total / maior) * 100)}%` }}
-            className={`flex-1 rounded-xs ${i.total >= maior * 0.7 ? "bg-alerta" : "bg-apagado"}`}
-          >
+          <li key={n} title={`${i.rotulo}: ${numero(i.total)}`} style={{ height: `${(i.total / maior) * 100}%` }} className="flex-1 bg-acao">
             <span className="sr-only">
               {i.rotulo}: {i.total}
             </span>
           </li>
         ))}
       </ol>
-      <p aria-hidden="true" className="mt-1.5 flex justify-between font-mono text-xs text-suave">
+      <p aria-hidden="true" className="mt-1 flex justify-between text-[13px] text-suave tabular-nums">
         <span>{intervalos[0]?.rotulo}</span>
         <span>{intervalos.at(-1)?.rotulo}</span>
       </p>

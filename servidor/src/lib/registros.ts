@@ -12,6 +12,10 @@ export const ACOES = {
   usuario_removido: "Removeu usuário",
   senha_redefinida: "Redefiniu a senha de usuário",
   logs_exportados: "Exportou logs",
+  configuracoes_alteradas: "Alterou configurações",
+  servidor_criado: "Cadastrou servidor",
+  servidor_alterado: "Alterou servidor",
+  token_trocado: "Trocou o token de servidor",
 } as const;
 /** Ficam guardadas, sem aparecer: são rotina. */
 export type Acao = keyof typeof ACOES | "saiu" | "senha_trocada";

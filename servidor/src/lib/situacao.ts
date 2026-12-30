@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte } from "drizzle-orm";
 import type { z } from "zod";
 import type { Bd } from "@/db/conexao";
 import { lacunas, medicoes, servidores } from "@/db/schema";
+import { lerConfiguracoes } from "./configuracoes";
 import { dataHora } from "./datas";
 import type { esquemaSinal } from "./protocolo";
 
@@ -11,9 +12,11 @@ type Sinal = z.infer<typeof esquemaSinal>;
 export type CanalMedido = Sinal["canais"][number];
 export type SaudeMedida = Sinal["saude"];
 
-export const SEM_SINAL_MS = 5 * 60 * 1000;
-export const DISCO_BAIXO = 0.1;
+const MINUTO_MS = 60 * 1000;
 const OCUPACAO_ALTA = 0.9;
+
+export const discoBaixo = (d: { livre_bytes: number; total_bytes: number }, livreMinimo: number) =>
+  d.total_bytes > 0 && d.livre_bytes / d.total_bytes < livreMinimo / 100;
 
 export type SituacaoDoServidor = {
   id: number;
@@ -30,6 +33,7 @@ export type SituacaoDoServidor = {
 };
 
 export async function lerSituacao(bd: Bd, desde: Date, agora = Date.now()): Promise<SituacaoDoServidor[]> {
+  const { semSinalMinutos, discoLivreMinimo } = await lerConfiguracoes(bd);
   const ativos = await bd.select().from(servidores).where(eq(servidores.ativo, true)).orderBy(asc(servidores.nome));
   return Promise.all(
     ativos.map(async (s) => {
@@ -50,7 +54,7 @@ export async function lerSituacao(bd: Bd, desde: Date, agora = Date.now()): Prom
 
       const falhasDeColeta: string[] = [];
       if (!s.ultimoSinalEm) falhasDeColeta.push("O agente nunca enviou dados.");
-      else if (agora - s.ultimoSinalEm.getTime() > SEM_SINAL_MS) {
+      else if (agora - s.ultimoSinalEm.getTime() > semSinalMinutos * MINUTO_MS) {
         falhasDeColeta.push(`Sem sinal desde ${dataHora(s.ultimoSinalEm)}.`);
       }
       const avisos: string[] = [];
@@ -68,8 +72,8 @@ export async function lerSituacao(bd: Bd, desde: Date, agora = Date.now()): Prom
         falhasDeColeta.push(`Eventos de ${l.canal} perdidos entre ${dataHora(l.inicio)} e ${dataHora(l.fim)}.`);
       }
       for (const d of saude?.discos ?? []) {
-        if (d.total_bytes > 0 && d.livre_bytes / d.total_bytes < DISCO_BAIXO) {
-          avisos.push(`Disco ${d.nome} com menos de 10% livre.`);
+        if (discoBaixo(d, discoLivreMinimo)) {
+          avisos.push(`Disco ${d.nome} com menos de ${discoLivreMinimo}% livre.`);
         }
       }
       for (const servico of saude?.servicos ?? []) {

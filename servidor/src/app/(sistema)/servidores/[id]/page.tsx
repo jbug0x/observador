@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Bloco } from "@/components/ao-vivo/pecas";
 import { ServidorAoVivo } from "@/components/ao-vivo/servidores";
-import { Elo, Ponto } from "@/components/ui";
+import { Ponto, Secao } from "@/components/ui";
 import { obterBd } from "@/db";
 import { lerAoVivo, lerFiltro, situacaoRecente } from "@/lib/ao-vivo";
 import { exigir } from "@/lib/auth";
+import { lerConfiguracoes } from "@/lib/configuracoes";
 import { tiposDoPapel } from "@/lib/eventos";
 import { lerId } from "@/lib/ids";
-import { DISCO_BAIXO, type CanalMedido } from "@/lib/situacao";
+import { discoBaixo, type CanalMedido } from "@/lib/situacao";
 
 export const metadata: Metadata = { title: "Servidor" };
 
-const TRACOS = 25;
 const ESTADO: Record<string, string> = { em_execucao: "Em execução", desconhecido: "Sem permissão para consultar" };
 
 const gb = (bytes: number) => `${(bytes / 1024 ** 3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB`;
@@ -31,43 +30,39 @@ export default async function PaginaServidor({ params, searchParams }: Props) {
   const bd = obterBd();
   const servidor = (await situacaoRecente(bd)).find((s) => s.id === id);
   if (!servidor) notFound();
+  const { discoLivreMinimo } = await lerConfiguracoes(bd);
   const { saude, canais, versao, perfil } = servidor;
   const filtro = { ...lerFiltro(await searchParams), servidor: servidor.id };
   return (
     <>
-      <p className="mb-5">
-        <Elo href="/servidores">Voltar para servidores</Elo>
-      </p>
       <ServidorAoVivo key={servidor.id} id={servidor.id} inicial={await lerAoVivo(bd, papel, filtro, { so: "log" })} filtroInicial={filtro} tipos={tiposDoPapel(papel)}>
         {saude && saude.discos.length > 0 && (
-          <Bloco titulo="Discos">
+          <Secao titulo="Discos">
             <ul className="space-y-5">
               {saude.discos.map((d) => {
                 const usado = porcento(d.total_bytes - d.livre_bytes, d.total_bytes);
-                const baixo = d.total_bytes > 0 && d.livre_bytes / d.total_bytes < DISCO_BAIXO;
+                const baixo = discoBaixo(d, discoLivreMinimo);
                 return (
                   <li key={d.nome}>
-                    <p className="flex items-baseline justify-between text-sm">
+                    <p className="flex items-baseline justify-between">
                       <span className="font-medium">{d.nome}</span>
-                      <span className={`font-mono text-[13px] ${baixo ? "text-alerta" : ""}`}>{usado}% em uso</span>
+                      <span className={`tabular-nums ${baixo ? "text-alerta" : ""}`}>{usado}% em uso</span>
                     </p>
-                    <div aria-hidden="true" className="my-2 flex h-3.5 gap-0.75">
-                      {Array.from({ length: TRACOS }, (_, i) => (
-                        <span key={i} className={`flex-1 rounded-xs ${i >= Math.max(1, Math.round((usado / 100) * TRACOS)) ? "bg-linha" : baixo ? "bg-alerta" : "bg-ok"}`} />
-                      ))}
+                    <div aria-hidden="true" className="my-1.5 h-2 overflow-hidden rounded-sm bg-realce">
+                      <div className={`h-full ${baixo ? "bg-alerta" : "bg-acao"}`} style={{ width: `${usado}%` }} />
                     </div>
-                    <p className="text-sm text-suave">
+                    <p className="text-suave">
                       {gb(d.livre_bytes)} livres de {gb(d.total_bytes)}
                     </p>
                   </li>
                 );
               })}
             </ul>
-          </Bloco>
+          </Secao>
         )}
         {saude && saude.servicos.length > 0 && (
-          <Bloco titulo="Serviços">
-            <ul className="divide-y divide-linha text-sm">
+          <Secao titulo="Serviços">
+            <ul className="divide-y divide-linha">
               {saude.servicos.map((v) => (
                 <li key={v.nome} className="flex items-center justify-between gap-3 py-2">
                   <span className="flex items-center gap-2.5 font-medium">
@@ -78,10 +73,10 @@ export default async function PaginaServidor({ params, searchParams }: Props) {
                 </li>
               ))}
             </ul>
-          </Bloco>
+          </Secao>
         )}
-        <Bloco titulo="Coleta">
-          <dl className="space-y-3 text-sm">
+        <Secao titulo="Coleta">
+          <dl className="space-y-3">
             {canais.map((c) => (
               <div key={c.canal}>
                 <dt className="font-medium">Log {c.canal}</dt>
@@ -95,7 +90,7 @@ export default async function PaginaServidor({ params, searchParams }: Props) {
               </div>
             )}
           </dl>
-        </Bloco>
+        </Secao>
       </ServidorAoVivo>
     </>
   );

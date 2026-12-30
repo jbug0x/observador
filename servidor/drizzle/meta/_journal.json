@@ -50,6 +50,13 @@
       "when": 1798637403709,
       "tag": "0006_login_pelo_ad",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798639094556,
+      "tag": "0007_configuracoes_do_painel",
+      "breakpoints": true
     }
   ]
 }

@@ -39,19 +39,22 @@ export default async function PaginaLogs({ searchParams }: { searchParams: Busca
   ]);
   return (
     <>
-      <Titulo descricao="Procure em tudo o que foi coletado. O filtro fica no endereço da página: dá para salvar ou mandar para alguém da equipe.">Logs</Titulo>
+      <Titulo ajuda="logs" descricao="Procure em tudo o que foi coletado. O filtro fica no endereço da página: dá para salvar ou mandar para alguém da equipe.">
+        Logs
+      </Titulo>
 
       {salvos.length > 0 && (
-        <section aria-label="Filtros salvos" className="mb-4">
+        <section aria-label="Filtros salvos" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="font-medium">Filtros salvos</h2>
           <ul className="flex flex-wrap gap-2">
             {salvos.map((s) => (
-              <li key={s.id} className={`flex items-center rounded-full border ${s.consulta === consulta ? "border-ok bg-ok text-sobre-ok" : "border-controle"}`}>
-                <Link href={`/logs?${s.consulta}`} aria-current={s.consulta === consulta ? "true" : undefined} className="flex min-h-10 items-center rounded-l-full pr-1 pl-4 text-sm underline-offset-4 hover:underline">
+              <li key={s.id} className={`flex items-center rounded border ${s.consulta === consulta ? "border-acao bg-fundo-acao text-acao" : "border-controle bg-cartao"}`}>
+                <Link href={`/logs?${s.consulta}`} aria-current={s.consulta === consulta ? "true" : undefined} className="flex min-h-10 items-center rounded-l pr-1 pl-3 hover:underline sm:min-h-8.5">
                   {s.nome}
                 </Link>
                 <form action={acaoApagarFiltro}>
                   <input type="hidden" name="id" value={s.id} />
-                  <button aria-label={`Apagar o filtro ${s.nome}`} title="Apagar" className="min-h-10 rounded-r-full pr-3.5 pl-2 text-lg leading-none">
+                  <button aria-label={`Apagar o filtro ${s.nome}`} title="Apagar" className="min-h-10 rounded-r pr-3 pl-2 text-base leading-none sm:min-h-8.5">
                     ×
                   </button>
                 </form>
@@ -63,8 +66,8 @@ export default async function PaginaLogs({ searchParams }: { searchParams: Busca
 
       <Filtros key={consulta} filtro={filtro} tipos={tipos} servidores={situacao.map(({ id, nome }) => ({ id, nome }))} />
 
-      <div className="mt-6 mb-3 flex flex-wrap items-center gap-3">
-        <p role="status" className="mr-auto text-lg font-medium">
+      <div className="mt-5 mb-3 flex flex-wrap items-center gap-3">
+        <p role="status" className="mr-auto text-[15px] font-semibold">
           {total > CONTAR_ATE ? `Mais de ${numero(CONTAR_ATE)} eventos` : total === 1 ? "1 evento" : `${numero(total)} eventos`}
         </p>
         <Janela botao="Salvar filtro" titulo="Salvar este filtro" discreto>
@@ -76,7 +79,7 @@ export default async function PaginaLogs({ searchParams }: { searchParams: Busca
           </Formulario>
         </Janela>
         {pode(usuario.papel, "exportar") && total > 0 && (
-          <a href={`/api/logs/exportar?${consulta}`} className={`${BOTAO_DISCRETO} inline-flex items-center`} title={`Planilha CSV com até ${numero(MAXIMO_EXPORTADO)} eventos, dos mais recentes`}>
+          <a href={`/api/logs/exportar?${consulta}`} className={BOTAO_DISCRETO} title={`Planilha CSV com até ${numero(MAXIMO_EXPORTADO)} eventos, dos mais recentes`}>
             Exportar planilha
           </a>
         )}

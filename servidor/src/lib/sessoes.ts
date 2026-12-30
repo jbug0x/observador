@@ -4,15 +4,14 @@ import type { BdOuTransacao } from "@/db/conexao";
 import { sessoes, usuarios } from "@/db/schema";
 
 const HORA_MS = 60 * 60 * 1000;
-export const DURACAO_SESSAO_MS = 12 * HORA_MS;
-/** Menor, porque uma conta desativada no AD só é percebida na entrada seguinte. */
-export const DURACAO_SESSAO_AD_MS = 8 * HORA_MS;
+/** O máximo para quem é do AD: uma conta desativada lá só é percebida na entrada seguinte. */
+export const SESSAO_AD_HORAS = 8;
 
 const hash = (valor: string) => createHash("sha256").update(valor).digest("hex");
 
-export async function abrirSessao(bd: BdOuTransacao, usuarioId: number, duracaoMs = DURACAO_SESSAO_MS) {
+export async function abrirSessao(bd: BdOuTransacao, usuarioId: number, horas: number) {
   const valor = randomBytes(32).toString("base64url");
-  const expiraEm = new Date(Date.now() + duracaoMs);
+  const expiraEm = new Date(Date.now() + horas * HORA_MS);
   await bd.insert(sessoes).values({ id: hash(valor), usuarioId, expiraEm });
   return { valor, expiraEm };
 }

@@ -3,7 +3,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import type { Bd } from "@/db/conexao";
 import { medicoes, type Papel } from "@/db/schema";
 import { listarBloqueios } from "./bloqueios";
-import { dataHora, dia, hora } from "./datas";
+import { dataHora, dia, diaHora } from "./datas";
 import { listarEventos, marcaDaLista, tiposDoPapel, type TipoDeEvento } from "./eventos";
 import { motivoDaFalha } from "./explicacoes";
 import { contasComFalhas, falhasPorIntervalo } from "./falhas";
@@ -78,7 +78,7 @@ const resumir = (bd: Bd, periodo: Periodo, servidor: number | null) =>
       falhasPorIntervalo(bd, filtro, porHora ? "hour" : "day"),
       contasComFalhas(bd, filtro, CONTAS),
     ]);
-    const rotular = porHora ? hora : dia;
+    const rotular = porHora ? diaHora : dia;
     return {
       falhas: intervalos.reduce((soma, i) => soma + i.total, 0),
       intervalos: intervalos.map((i) => ({ rotulo: rotular(i.inicio), total: i.total })),
@@ -93,7 +93,7 @@ const resumir = (bd: Bd, periodo: Periodo, servidor: number | null) =>
       cortado,
       ultimos: bloqueios.slice(0, ULTIMOS_BLOQUEIOS).map((b) => ({
         conta: b.conta,
-        quando: `${dia(b.inicio)} ${hora(b.inicio)}`,
+        quando: diaHora(b.inicio),
         origem: b.maquina,
         onde: b.servidores.join(", "),
         liberada: Boolean(b.desbloqueio),

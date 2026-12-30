@@ -4,6 +4,16 @@ import { startTransition, useActionState, type ReactNode } from "react";
 import type { EstadoForm } from "@/lib/acoes";
 import { BOTAO_DISCRETO, BOTAO_PRINCIPAL } from "./ui";
 
+function Segredo({ rotulo, valor, children }: { rotulo: string; valor: string; children: ReactNode }) {
+  return (
+    <div className="mt-2 rounded border border-alerta bg-fundo-alerta p-3">
+      <p className="font-medium">{rotulo}</p>
+      <code className="my-1 block font-mono text-base wrap-anywhere select-all">{valor}</code>
+      <p>{children}</p>
+    </div>
+  );
+}
+
 /** Formulário ligado a uma Server Action. Com erro, mantém o que foi digitado. */
 export function Formulario({
   acao,
@@ -36,16 +46,18 @@ export function Formulario({
       >
         {pendente ? "Aguarde…" : botao}
       </button>
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:-mt-4">
         {estado.erro && <p className="text-falha">{estado.erro}</p>}
         {estado.sucesso && <p className="text-ok">{estado.sucesso}</p>}
         {estado.segredo && (
-          <p className="mt-2 rounded-lg bg-fundo-alerta p-4 text-alerta">
-            Senha temporária: <code className="font-mono text-lg text-texto select-all">{estado.segredo}</code>
-            <span className="mt-1 block text-sm text-texto">
-              Anote agora, ela não será mostrada de novo. A pessoa cria a própria senha no primeiro acesso.
-            </span>
-          </p>
+          <Segredo rotulo="Senha temporária" valor={estado.segredo}>
+            Anote agora, ela não será mostrada de novo. A pessoa cria a própria senha no primeiro acesso.
+          </Segredo>
+        )}
+        {estado.token && (
+          <Segredo rotulo="Token do agente" valor={estado.token}>
+            Copie agora, ele não será mostrado de novo. O instalador do agente pede este token.
+          </Segredo>
         )}
       </div>
     </form>

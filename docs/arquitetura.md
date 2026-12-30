@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** etapas 2, 3 e 4 em andamento. O login, os papéis, os registros de acesso e as telas ao vivo (painel e servidores) estão prontos. O agente e o recebimento de eventos funcionam em desenvolvimento. A instalação do servidor foi testada em um Linux isolado. O agente já roda como serviço em controladores de domínio com Windows Server 2025.
+**Situação:** em uso com controladores de domínio Windows Server 2025. Estão prontos a coleta, o login (próprio e pelo AD), os papéis, os registros de acesso, o painel ao vivo, a análise de contas, a busca com exportação, a saúde dos servidores, as configurações e a ajuda. Faltam as ocorrências de auditoria, os grupos vigiados, a replicação do AD e os alertas.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -45,7 +45,7 @@ O Observador reúne os eventos importantes de servidores Windows e os mostra de 
 | **agente** | Go, serviço do Windows | Lê eventos e saúde do DC e envia |
 | **proxy** | Caddy | HTTPS, única porta publicada |
 | **app** | Next.js, TypeScript, Drizzle | Telas, login e recebimento dos dados |
-| **worker** | Mesma base de código do app | Bloqueios, ocorrências, agente sem sinal, retenção |
+| **worker** | Mesma base de código do app | Retenção e partições do banco |
 | **db** | Postgres 17 | Armazenamento, sem porta publicada |
 | **migrar** | Mesma base de código do app | Aplica as migrações e encerra |
 
@@ -103,7 +103,7 @@ Cada agente usa um perfil, conforme a função do servidor:
 
 ### Cadastro
 
-O administrador cadastra o servidor na tela e recebe um token, mostrado uma única vez. Cada DC tem o seu, que pode ser revogado sem afetar os outros. O banco guarda só o hash. No DC, o arquivo com o token só pode ser lido pela conta do agente e por administradores.
+O administrador cadastra o servidor em **Configurações** e recebe um token, mostrado uma única vez. Cada DC tem o seu, que pode ser trocado, ou o servidor desativado, sem afetar os outros. O banco guarda só o hash. No DC, o arquivo com o token só pode ser lido pela conta do agente e por administradores.
 
 ## 4. Eventos coletados
 
@@ -233,10 +233,12 @@ Entre DCs também há repetição: quem recusa a senha confere com o DC principa
 | Tela | Conteúdo |
 |---|---|
 | **Painel** | Processador e memória de cada servidor, log ao vivo, contas bloqueadas e falhas de login por conta |
-| **Auditoria** | Mudanças em contas, grupos e políticas: quem fez, o quê e em quem |
 | **Logs** | Busca no histórico, com filtros salvos e exportação |
 | **Servidores** | Todos os servidores. Ao clicar em um: processador, memória, discos, serviços, problemas e o log só dele |
-| **Administração** | Usuários, servidores, retenção, grupos vigiados, registros de acesso |
+| **Administração** | Registros de acesso, usuários e configurações |
+| **Ajuda** | Explicação das telas, dos motivos de falha e dos papéis, só do que a pessoa pode ver |
+
+As mudanças em contas, grupos e políticas (quem fez, o quê e em quem) aparecem no log como **Alterações**. Uma tela própria de auditoria, com ocorrências, ainda não existe. O passo a passo das telas está em [uso.md](uso.md).
 
 Cada evento tem uma explicação em português e, para quem precisar, os dados originais. Um painel sem dados deve dizer se **nada aconteceu** ou se **o agente está sem sinal**.
 
@@ -247,6 +249,8 @@ Uma falha ou um bloqueio abre a **janela de análise** da conta: o que parece se
 A tela **Logs** procura em todo o histórico guardado: período ou datas exatas, tipo, servidor, conta, origem, motivo da falha, caminho do login e número do evento. O filtro fica no endereço da página, e cada pessoa pode salvar os seus. A exportação gera um CSV que o Excel abre direto, com até 50 mil eventos por vez, dos mais recentes; se houver mais, a última linha avisa. Só exporta quem tem a permissão, e cada exportação fica nos registros de acesso com o filtro usado.
 
 O Painel e a tela de Servidores perguntam por novidades a cada segundo, enquanto a aba estiver à vista. Um evento costuma aparecer de 1 a 2 segundos depois de gravado pelo Windows. Discos, serviços e o menu se atualizam a cada minuto. Os últimos valores de processador e memória ficam na memória do app, que por isso roda em um só processo.
+
+**Visual:** sóbrio e compacto, com tabelas em vez de cartões. Uma cor de destaque para ações e gráficos; verde, amarelo e vermelho só indicam situação e vêm sempre com texto. As cores dos temas claro e escuro ficam em `servidor/src/app/globals.css`, e o tema é guardado em um cookie do navegador.
 
 As fontes do visual vêm no próprio sistema. São baixadas na montagem e servidas pelo Observador: o navegador não acessa nenhum site externo.
 
@@ -269,16 +273,16 @@ As fontes do visual vêm no próprio sistema. São baixadas na montagem e servid
 - A conta do AD é reconhecida pelo SID. Uma conta nova com o mesmo login não herda o acesso.
 - **Senhas:** guardadas com scrypt, com mínimo de 12 caracteres. O administrador nunca escolhe a senha de alguém: o sistema gera uma temporária, trocada no primeiro acesso.
 - **Tentativas:** 5 por login e endereço a cada 15 minutos, e 30 por login somando todos os endereços. No AD, 3 e 4, para não bloquear a conta no domínio.
-- **Sessão:** 12 horas, ou 8 para quem é do AD. Desativar a conta no AD só impede a próxima entrada: para cortar na hora, desative também no Observador. Trocar ou redefinir a senha e desativar ou remover o usuário encerram as sessões abertas.
+- **Sessão:** 12 horas, configurável, e no máximo 8 para quem é do AD. Desativar a conta no AD só impede a próxima entrada: para cortar na hora, desative também no Observador. Trocar ou redefinir a senha e desativar ou remover o usuário encerram as sessões abertas.
 - **Remover usuário:** a pessoa some das telas, a senha e os filtros salvos são apagados e o login pode ser usado de novo. O nome e o login continuam no banco só para os registros de acesso mostrarem quem fez o quê.
 - Sempre resta ao menos um administrador ativo.
-- Entradas, entradas recusadas, exportações e mudanças em usuários são registradas. Abrir uma tela não é. O sistema não oferece forma de editar ou apagar esses registros.
+- Entradas, entradas recusadas, exportações e mudanças em usuários, servidores e configurações são registradas. O token nunca aparece nos registros. Abrir uma tela não é. O sistema não oferece forma de editar ou apagar esses registros.
 
 ## 9. Privacidade
 
 Os eventos contêm dados pessoais: nomes de conta, máquinas, IPs e horários.
 
-- **Retenção padrão:** 90 dias para eventos, configurável. Bloqueios, ocorrências e registros de acesso têm prazos próprios, a definir.
+- **Retenção padrão:** 90 dias para eventos e medições, configurável na tela. Os registros de acesso não são apagados.
 - **Mínimo necessário:** o agente só envia campos úteis às telas.
 - **Backups** contêm os mesmos dados: exigem acesso restrito e prazo de guarda compatível.
 - Cada organização deve definir finalidade, informar seus usuários e validar o uso com o encarregado de dados.
@@ -328,12 +332,11 @@ Testes usam eventos fictícios. **Nunca** publicar logs, nomes, IPs ou domínios
 | `CONTRIBUTING.md` | Como contribuir | Pronto |
 | `SECURITY.md` | Como relatar falhas | Pronto |
 | `docs/arquitetura.md` | Desenho e decisões | Pronto |
-| `docs/configuracao.md` | Todas as opções | Parte do agente pronta |
+| `docs/configuracao.md` | Todas as opções | Pronto |
 | `docs/protocolo.md` | Comunicação entre agente e servidor | Pronto |
-| `docs/instalacao.md` | Servidor, certificado, agente e auditoria do Windows | Pronto |
-| `docs/eventos.md` | Eventos coletados e explicação de cada um | Etapa 2 |
-| `docs/uso.md` | Guia das telas e dos papéis | Etapas 3 a 6 |
-| `docs/operacao.md` | Backup, atualização, renovação do certificado e problemas comuns | Etapa 6 |
+| `docs/instalacao.md` | Servidor, certificado, agente, auditoria do Windows, backup, atualização e renovação do certificado | Pronto |
+| `docs/uso.md` | Guia das telas, dos papéis e das tarefas comuns | Pronto |
+| Ajuda, no próprio sistema | Resumo do uso, conforme o papel. Fica em `servidor/src/app/(sistema)/ajuda/` | Pronto |
 | `CHANGELOG.md` | Mudanças de cada versão | Primeira versão publicada |
 
 ## 13. Etapas
@@ -382,7 +385,6 @@ Total zero não prova que a auditoria está desligada: pode não ter havido o ev
 
 | Questão | Proposta | Decidir até |
 |---|---|---|
-| Prazos de retenção | 90 dias para eventos | Etapa 2 |
 | Nome DNS interno do Observador, usado no certificado | A definir pela organização | Etapa 2 |
 | Assinatura digital do `.exe` | Certificado interno no início | Antes de instalar em DC |
 | Permissões da gMSA para serviços e replicação | Testar em laboratório; se exigir privilégio alto, usar os logs *Directory Service* e *DFS Replication* | Etapa 6 |

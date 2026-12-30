@@ -1,7 +1,7 @@
 // Tudo o que a janela de análise mostra sobre as falhas de uma conta.
 import type { Bd } from "@/db/conexao";
 import type { Papel } from "@/db/schema";
-import { dataHora, dia, hora } from "./datas";
+import { dataHora, dia, diaHora } from "./datas";
 import { listarEventos, tiposDoPapel } from "./eventos";
 import { motivoDaFalha, origemDoLogin, viaDoLogin } from "./explicacoes";
 import { contasDaOrigem, falhasDaConta, falhasPorIntervalo, loginsDaConta, temLogins } from "./falhas";
@@ -62,7 +62,7 @@ export async function analisarConta(bd: Bd, papel: Papel, conta: string, periodo
   const ultima = tentativas[0]?.em ?? 0;
   const troca = alteracoes.find((a) => TROCAS_DE_SENHA.includes(a.titulo) && a.em < ultima);
 
-  const rotular = porHora ? hora : dia;
+  const rotular = porHora ? diaHora : dia;
   return {
     conta: falhas[0]?.conta ?? conta,
     total: intervalos.reduce((soma, i) => soma + i.total, 0),

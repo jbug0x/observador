@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Avatar } from "@/components/avatar";
 import { Formulario } from "@/components/formulario";
 import { Janela } from "@/components/janela";
-import { Campo, Entrada, Ponto, Titulo, type Tom } from "@/components/ui";
+import { Campo, Dado, Elo, Entrada, Situacao, Tabela, Titulo, type Tom } from "@/components/ui";
 import { obterBd } from "@/db";
 import { adConfigurado } from "@/lib/ad";
 import { exigir } from "@/lib/auth";
-import { dia, hora } from "@/lib/datas";
+import { dataHora } from "@/lib/datas";
 import { DESCRICAO_PAPEIS } from "@/lib/papeis";
 import { listarUsuarios } from "@/lib/usuarios";
 import { acaoCriar } from "./acoes";
@@ -31,6 +29,7 @@ export default async function PaginaUsuarios() {
   return (
     <>
       <Titulo
+        ajuda="papeis"
         descricao={`${ativos} ${ativos === 1 ? "pessoa pode" : "pessoas podem"} entrar no Observador.`}
         acao={
           <div className="flex flex-wrap gap-3">
@@ -57,37 +56,27 @@ export default async function PaginaUsuarios() {
       >
         Usuários
       </Titulo>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <Tabela colunas={["Nome", "Login", "Papel", "Senha", "Situação", "Último acesso"]}>
         {usuarios.map((u) => {
           const { tom, texto } = situacao(u);
           return (
-            <li key={u.id}>
-              <Link href={`/administracao/usuarios/${u.id}`} className="group flex h-full flex-col gap-5 rounded-xl bg-cartao p-5 hover:bg-realce">
-                <span className="flex items-center gap-3.5">
-                  <Avatar nome={u.nome} apagado={!u.ativo} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-lg font-medium underline-offset-4 group-hover:underline">{u.nome}</span>
-                    <span className="block truncate font-mono text-[13px] text-suave">{u.login}</span>
-                  </span>
-                </span>
-                <span className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
-                  <span className="flex gap-2">
-                    <span className="rounded-full border border-controle px-2.5 py-0.5">{DESCRICAO_PAPEIS[u.papel].rotulo}</span>
-                    {u.sid && <span className="rounded-full border border-controle px-2.5 py-0.5">AD</span>}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Ponto tom={tom} />
-                    {texto}
-                  </span>
-                </span>
-                <span className="border-t border-linha pt-3 text-sm text-suave">
-                  {u.ultimoAcessoEm ? `Último acesso em ${dia(u.ultimoAcessoEm)}, às ${hora(u.ultimoAcessoEm)}` : "Nunca entrou"}
-                </span>
-              </Link>
-            </li>
+            <tr key={u.id}>
+              <td>
+                <Elo href={`/administracao/usuarios/${u.id}`} className="font-medium text-acao">
+                  {u.nome}
+                </Elo>
+              </td>
+              <td>{u.login}</td>
+              <td>{DESCRICAO_PAPEIS[u.papel].rotulo}</td>
+              <td>{u.sid ? "Do Windows" : "Do Observador"}</td>
+              <td className="whitespace-nowrap">
+                <Situacao tom={tom}>{texto}</Situacao>
+              </td>
+              <Dado vazio="Nunca entrou">{u.ultimoAcessoEm && dataHora(u.ultimoAcessoEm)}</Dado>
+            </tr>
           );
         })}
-      </ul>
+      </Tabela>
     </>
   );
 }

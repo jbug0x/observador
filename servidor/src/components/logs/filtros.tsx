@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { BOTAO_DISCRETO, BOTAO_PRINCIPAL, Campo, Entrada, Selecao } from "@/components/ui";
+import { BOTAO_DISCRETO, BOTAO_PRINCIPAL, Campo, Entrada, QUADRO, Selecao } from "@/components/ui";
 import { ESCOLHER, escreverFiltro, lerFiltroDoLog, TIPOS, type FiltroDoLog } from "@/lib/busca";
 import type { TipoDeEvento } from "@/lib/eventos";
 import { MOTIVOS_DE_FALHA, VIAS } from "@/lib/explicacoes";
@@ -22,24 +22,22 @@ export function Filtros({ filtro, tipos, servidores }: { filtro: FiltroDoLog; ti
         // Buscar de novo com o mesmo filtro traz o que chegou desde então.
         iniciar(() => (consulta === escreverFiltro(filtro) ? refresh() : push(`/logs?${consulta}`)));
       }}
-      className="space-y-5 rounded-xl bg-cartao p-5"
+      className={`${QUADRO} space-y-4 p-4`}
     >
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Tipo</legend>
-        <div className="flex flex-wrap gap-2">
+        <legend className="mb-1 font-medium">Tipo</legend>
+        <div className="flex flex-wrap gap-x-5">
           {tipos.map((t) => (
-            <label key={t} className="cursor-pointer">
-              <input type="checkbox" name="tipo" value={t} defaultChecked={filtro.tipos.includes(t)} className="peer sr-only" />
-              <span className="flex min-h-10 items-center rounded-full border border-controle px-4 text-sm peer-checked:border-ok peer-checked:bg-ok peer-checked:text-sobre-ok peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ok hover:bg-realce">
-                {TIPOS[t]}
-              </span>
+            <label key={t} className="flex min-h-10 cursor-pointer items-center gap-2 sm:min-h-8">
+              <input type="checkbox" name="tipo" value={t} defaultChecked={filtro.tipos.includes(t)} className="size-4 accent-acao" />
+              {TIPOS[t]}
             </label>
           ))}
         </div>
-        <p className="mt-1.5 text-sm text-suave">Sem nenhum marcado, mostra todos.</p>
+        <p className="mt-0.5 text-[13px] text-suave">Sem nenhum marcado, mostra todos.</p>
       </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
         <Campo rotulo="Período">
           <Selecao name="periodo" value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
             {Object.entries(PERIODOS).map(([valor, { rotulo }]) => (

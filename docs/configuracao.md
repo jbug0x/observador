@@ -1,14 +1,12 @@
 # Configuração
 
-**Situação:** o `.env` e a parte do agente já valem. A tela de administração ainda é uma proposta, exceto os usuários.
-
 Tudo o que muda de uma organização para outra fica em um destes três lugares:
 
 | Onde | O que guarda | Quem altera |
 |---|---|---|
 | Arquivo `.env` | Instalação: porta, endereço, senhas | Quem administra o Docker |
 | Arquivo do agente | O que coletar em cada servidor Windows | Quem administra aquele servidor |
-| Tela de administração | Uso do dia a dia: retenção, grupos vigiados, usuários | Administrador do Observador |
+| Tela **Configurações** | Uso do dia a dia: servidores, prazos e avisos | Administrador do Observador |
 
 ## Instalação (`.env`)
 
@@ -89,16 +87,22 @@ ignorar:
 
 O sistema central não altera esse arquivo nem amplia a coleta.
 
-## Tela de administração
+## Tela Configurações
 
-| Opção | Padrão |
-|---|---|
-| Nome da organização e logotipo | vazio |
-| Retenção de eventos | 90 dias |
-| Tempo até considerar um agente sem sinal | 5 minutos |
-| Janela para juntar o mesmo bloqueio | 2 minutos |
-| Limite de falhas de senha para gerar ocorrência | a definir após medir o volume |
-| Grupos vigiados | grupos privilegiados conhecidos, pelo SID |
-| Serviços acompanhados | conforme o perfil do servidor |
+Só administradores a abrem. As mudanças valem na hora, sem reiniciar nada, e ficam nos registros de acesso.
 
-Mudanças feitas na tela ficam nos registros de acesso.
+| Opção | Padrão | Limites | Descrição |
+|---|---|---|---|
+| Nome da organização | vazio | até 60 caracteres | Aparece no menu e na tela de entrada, que é vista antes do login |
+| Duração da sessão | 12 horas | 1 a 24 | Vale na próxima entrada. Quem é do AD fica no máximo 8 |
+| Avisar agente sem sinal após | 5 minutos | 2 a 1440 | O agente manda um sinal por minuto |
+| Avisar disco com menos de | 10% livre | 1 a 50 | Vale para todos os servidores |
+| Guardar eventos por | 90 dias | 1 a 3650 | Vale também para as medições de saúde |
+
+**Cuidado com o prazo dos eventos.** Diminuí-lo apaga de vez o que passou do novo prazo, em até uma hora, e a tela pede uma confirmação. Um prazo maior ocupa mais disco. Os registros de acesso não são apagados.
+
+Na mesma tela ficam os **servidores observados**: cadastrar, mudar o nome, desativar e trocar o token. Veja como em [uso.md](uso.md#observar-um-novo-servidor).
+
+O tema claro ou escuro é escolha de cada pessoa, em **Sua conta**.
+
+Ainda não são configuráveis: a janela de 2 minutos que junta o mesmo bloqueio visto por vários servidores e os limites de tentativas de login.

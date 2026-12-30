@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { JanelaDeAnalise } from "@/components/ao-vivo/analise";
-import { LinhaDoEvento } from "@/components/ao-vivo/evento";
-import { BOTAO_DISCRETO } from "@/components/ui";
+import { LinhaDoEvento, ListaDeEventos } from "@/components/ao-vivo/evento";
+import { BOTAO_DISCRETO, QUADRO } from "@/components/ui";
 import { escreverFiltro, type FiltroDoLog } from "@/lib/busca";
 import type { EventoDaLista } from "@/lib/eventos";
 
@@ -33,14 +33,16 @@ export function Resultados({ consulta, filtro, iniciais, temMais }: { consulta: 
     }
   }
 
-  if (eventos.length === 0) return <p className="rounded-xl bg-cartao p-5 text-suave">Nada encontrado com este filtro. Tente um período maior ou menos condições.</p>;
+  if (eventos.length === 0) return <p className={`${QUADRO} p-4 text-suave`}>Nada encontrado com este filtro. Tente um período maior ou menos condições.</p>;
   return (
     <>
-      <ul className="divide-y divide-linha overflow-hidden rounded-xl bg-cartao">
-        {eventos.map((e) => (
-          <LinhaDoEvento key={e.chave} evento={e} analisar={setAnalise} />
-        ))}
-      </ul>
+      <div className={`${QUADRO} overflow-hidden`}>
+        <ListaDeEventos>
+          {eventos.map((e) => (
+            <LinhaDoEvento key={e.chave} evento={e} analisar={setAnalise} />
+          ))}
+        </ListaDeEventos>
+      </div>
       {temMais && estado !== "fim" && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="button" disabled={estado === "buscando"} onClick={carregar} className={BOTAO_DISCRETO}>

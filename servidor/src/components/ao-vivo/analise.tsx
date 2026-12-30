@@ -2,27 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { JanelaAberta } from "@/components/janela";
-import { BOTAO_DISCRETO, Rotulo } from "@/components/ui";
+import { BOTAO_DISCRETO } from "@/components/ui";
 import type { Analise } from "@/lib/analise";
 import type { PeriodoDaTela } from "@/lib/ao-vivo";
 import { duracao } from "@/lib/leitura";
-import { LinhaDoEvento } from "./evento";
+import { LinhaDoEvento, ListaDeEventos } from "./evento";
 import { Barras, PERIODOS, Segmentos, numero } from "./pecas";
 
 function Conteudo({ a, trocarConta }: { a: Analise; trocarConta: (conta: string) => void }) {
   if (a.eventos.length === 0) return <p className="text-suave">Nada desta conta neste período. Escolha um período maior.</p>;
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       {a.leitura && (
-        <section className="rounded-xl bg-fundo-alerta p-5">
-          <Rotulo className="text-alerta">O que parece ser</Rotulo>
-          <h3 className="mt-1.5 text-xl leading-snug font-medium">{a.leitura.titulo}</h3>
+        <section className="rounded-md border border-linha bg-fundo p-4">
+          <p className="text-suave">O que parece ser</p>
+          <h3 className="text-base font-semibold">{a.leitura.titulo}</h3>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             {a.leitura.sinais.map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ul>
-          <h4 className="mt-4 font-medium">O que conferir</h4>
+          <h4 className="mt-4 font-semibold">O que conferir</h4>
           <ol className="mt-1.5 list-decimal space-y-1.5 pl-5">
             {a.leitura.conferir.map((c) => (
               <li key={c}>{c}</li>
@@ -34,21 +34,22 @@ function Conteudo({ a, trocarConta }: { a: Analise; trocarConta: (conta: string)
       {a.total > 0 && (
         <section className="grid gap-x-8 gap-y-5 md:grid-cols-[auto_minmax(0,1fr)]">
           <div>
-            <p className="text-5xl leading-none font-light tracking-tighter tabular-nums">{numero(a.total)}</p>
-            <p className="mt-1.5 text-sm text-suave">{a.total === 1 ? "tentativa" : "tentativas"}</p>
-            <dl className="mt-3 space-y-1 text-sm">
+            <p className="font-semibold">
+              {numero(a.total)} {a.total === 1 ? "falha" : "falhas"} no período
+            </p>
+            <dl className="mt-2 space-y-1">
               <div>
                 <dt className="inline text-suave">Primeira: </dt>
-                <dd className="inline font-mono text-[13px]">{a.primeira}</dd>
+                <dd className="inline tabular-nums">{a.primeira}</dd>
               </div>
               <div>
                 <dt className="inline text-suave">Última: </dt>
-                <dd className="inline font-mono text-[13px]">{a.ultima}</dd>
+                <dd className="inline tabular-nums">{a.ultima}</dd>
               </div>
               {a.ultimoLogin && (
                 <div>
                   <dt className="inline text-suave">Último login certo: </dt>
-                  <dd className="inline font-mono text-[13px] text-ok">{a.ultimoLogin.quando}</dd>
+                  <dd className="inline tabular-nums text-ok">{a.ultimoLogin.quando}</dd>
                 </div>
               )}
             </dl>
@@ -59,7 +60,7 @@ function Conteudo({ a, trocarConta }: { a: Analise; trocarConta: (conta: string)
 
       {a.grupos.length > 0 && (
         <section>
-          <h3 className="mb-2 text-lg font-medium">Erros encontrados</h3>
+          <h3 className="mb-2 text-[15px] font-semibold">Erros encontrados</h3>
           <ul className="divide-y divide-linha border-y border-linha">
             {a.grupos.map((g) => (
               <li key={[g.motivo, g.codigo, g.via, g.origem, g.servidor].join("|")} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 py-3">
@@ -67,12 +68,12 @@ function Conteudo({ a, trocarConta }: { a: Analise; trocarConta: (conta: string)
                   <p className="font-medium">
                     {g.motivo} {g.codigo && <span className="ml-1 font-mono text-xs font-normal text-suave">{g.codigo}</span>}
                   </p>
-                  <p className="text-sm wrap-anywhere text-suave">
+                  <p className="wrap-anywhere text-suave">
                     De {g.origem ?? "origem não informada"}, por {g.via}, no servidor {g.servidor}
                   </p>
-                  <p className="text-sm text-suave">{g.total === 1 ? `Em ${g.ultima}` : `De ${g.primeira} até ${g.ultima}`}</p>
+                  <p className="text-suave">{g.total === 1 ? `Em ${g.ultima}` : `De ${g.primeira} até ${g.ultima}`}</p>
                 </div>
-                <p className="font-mono text-[13px]">{numero(g.total)}×</p>
+                <p className="tabular-nums">{g.total === 1 ? "1 vez" : `${numero(g.total)} vezes`}</p>
               </li>
             ))}
           </ul>
@@ -81,32 +82,34 @@ function Conteudo({ a, trocarConta }: { a: Analise; trocarConta: (conta: string)
 
       {a.outras.contas.length > 0 && (
         <section>
-          <h3 className="mb-2 text-lg font-medium">Outras contas com falha a partir de {a.outras.origem}</h3>
+          <h3 className="mb-2 text-[15px] font-semibold">Outras contas com falha a partir de {a.outras.origem}</h3>
           <ul className="flex flex-wrap gap-2">
             {a.outras.contas.slice(0, 20).map((c) => (
               <li key={c.conta}>
-                <button type="button" onClick={() => trocarConta(c.conta)} className="min-h-9 rounded-full border border-controle px-3 text-sm hover:bg-realce">
-                  {c.conta} <span className="font-mono text-xs text-suave">{numero(c.total)}×</span>
+                <button type="button" onClick={() => trocarConta(c.conta)} className="min-h-9 rounded border border-controle px-2.5 hover:bg-realce">
+                  {c.conta} <span className="text-suave tabular-nums">({numero(c.total)})</span>
                 </button>
               </li>
             ))}
-            {a.outras.contas.length > 20 && <li className="self-center text-sm text-suave">e mais {numero(a.outras.contas.length - 20)}</li>}
+            {a.outras.contas.length > 20 && <li className="self-center text-suave">e mais {numero(a.outras.contas.length - 20)}</li>}
           </ul>
         </section>
       )}
 
       <section>
-        <h3 className="text-lg font-medium">Linha do tempo</h3>
-        <p className="mb-2 text-sm text-suave">
+        <h3 className="text-[15px] font-semibold">Linha do tempo</h3>
+        <p className="mb-2 text-suave">
           {a.cortada ? `Os ${a.eventos.length} eventos mais recentes. ` : ""}Clique em um para ver os dados originais do Windows.
         </p>
-        <ul className="divide-y divide-linha rounded-xl border border-linha">
+        <div className="rounded-md border border-linha">
+          <ListaDeEventos>
           {a.eventos.map((e, i) => {
             const anterior = a.eventos[i + 1];
             const nota = anterior && (e.em - anterior.em < 1000 ? "no mesmo instante da anterior" : `${duracao(e.em - anterior.em)} depois da anterior`);
             return <LinhaDoEvento key={e.chave} evento={e} nota={nota} />;
           })}
-        </ul>
+          </ListaDeEventos>
+        </div>
       </section>
     </div>
   );
@@ -143,7 +146,7 @@ export function JanelaDeAnalise({
         <Segmentos rotulo="Período da análise" opcoes={PERIODOS} atual={periodo} trocar={setPeriodo} />
         <button
           type="button"
-          className={`${BOTAO_DISCRETO} text-sm`}
+          className={BOTAO_DISCRETO}
           onClick={() => {
             filtrar(conta);
             abrir(null);
