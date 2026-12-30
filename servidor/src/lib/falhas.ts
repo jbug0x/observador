@@ -17,12 +17,29 @@ export const POR_LDAP = sql`(evento_id = 4625 and trim(dados->>'LogonProcessName
   and right(lower(dados->>'ProcessName'), 9) = 'lsass.exe')`;
 
 /**
+ * Um DC que recusa a senha confere com o DC principal, e os dois gravam a mesma tentativa. No
+ * principal, a origem é o endereço do outro DC. Só é cópia se o original também estiver aqui.
+ *
+ * Para poucas linhas, como no log. Use sobre uma subconsulta chamada "eventos" e terminada em
+ * "offset 0": direto na tabela, o Postgres repete esta busca para cada partição, e a consulta
+ * passa de milissegundos para segundos.
+ */
+export const COPIA_DE_OUTRO_DC = sql`(eventos.canal = 'Security' and eventos.evento_id = 4771 and exists (
+  select 1 from servidores outro join eventos original on original.servidor_id = outro.id
+  where outro.endereco = eventos.ip and outro.id <> eventos.servidor_id
+    and original.canal = 'Security' and original.evento_id in (${DE_FALHA})
+    and lower(original.alvo_nome) = lower(eventos.alvo_nome)
+    and original.ocorrido_em between eventos.ocorrido_em - interval '1 second' and eventos.ocorrido_em + interval '1 second'
+))`;
+
+/**
  * As falhas do período, sem repetição: no NTLM, o Windows grava a mesma tentativa como 4776 e
  * 4625, no mesmo servidor e quase no mesmo instante. Fica o 4625, que traz mais detalhes.
  *
  * No LDAP, o "computador" do evento é o próprio controlador de domínio. A origem é o endereço.
  */
 function semRepetir({ desde, ate, servidorId, conta }: FiltroDeFalhas) {
+  // O servidor é filtrado só no fim: para achar as cópias, é preciso ver os eventos dos outros.
   return sql`(
     select * from (
       select servidor_id, ocorrido_em, evento_id, codigo, alvo_nome, ip, dados,
@@ -30,14 +47,23 @@ function semRepetir({ desde, ate, servidorId, conta }: FiltroDeFalhas) {
         bool_or(evento_id = 4625) over (
           partition by servidor_id, lower(alvo_nome) order by ocorrido_em
           range between interval '1 second' preceding and interval '1 second' following
-        ) as tem_par
+        ) as tem_par,
+        array_agg(servidor_id) over (
+          partition by lower(alvo_nome) order by ocorrido_em
+          range between interval '1 second' preceding and interval '1 second' following
+        ) as gravada_em
       from ${eventos}
       where canal = 'Security' and evento_id in (${DE_FALHA})
         and ocorrido_em >= ${desde.toISOString()}::timestamptz and ocorrido_em <= ${ate.toISOString()}::timestamptz
-        ${servidorId ? sql`and servidor_id = ${servidorId}` : sql``}
         ${conta ? sql`and lower(alvo_nome) = lower(${conta})` : sql``}
     ) todas
     where not (evento_id = 4776 and tem_par)
+      ${servidorId ? sql`and servidor_id = ${servidorId}` : sql``}
+      -- A mesma regra de COPIA_DE_OUTRO_DC, em uma passada só: aqui já estão todas as falhas do período.
+      and not (evento_id = 4771 and exists (
+        select 1 from servidores outro
+        where outro.endereco = todas.ip and outro.id <> todas.servidor_id and outro.id = any(todas.gravada_em)
+      ))
   )`;
 }
 

@@ -217,6 +217,8 @@ O mesmo bloqueio pode aparecer em mais de um DC. A consulta junta os eventos 474
 
 No NTLM, o Windows grava a mesma falha duas vezes no mesmo DC: 4776 e 4625. As telas contam uma só e mantêm o 4625, que traz mais detalhes. No LDAP, o nome de computador do evento é tratado como o do próprio DC, e a origem mostrada é o endereço. No RADIUS, o 4625 não traz a origem.
 
+Entre DCs também há repetição: quem recusa a senha confere com o DC principal (PDC), e os dois gravam a tentativa. No principal, o 4771 traz como origem o endereço do outro DC. As telas mostram só o original, com o computador verdadeiro. A cópia é reconhecida quando a origem é o endereço de outro servidor observado e ele tem uma falha da mesma conta em até 1 segundo. O endereço de cada servidor vem da conexão do próprio agente, sem nada para configurar. Se o original não chegou, o evento continua aparecendo.
+
 ## 7. Telas
 
 | Tela | Conteúdo |

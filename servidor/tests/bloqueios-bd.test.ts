@@ -157,6 +157,42 @@ test("a mesma tentativa gravada como 4776 e 4625 conta uma vez, com os detalhes 
   expect((await contasComFalhas(bd, filtro, 10))[0]).toMatchObject({ conta: "maria.teste", total: 3, onde: "DC01, DC02" });
 });
 
+test("a falha que um DC repassa ao outro aparece uma vez, com o computador verdadeiro", async () => {
+  const kerberos = (ip: string, conta = "maria.teste") => ({ TargetUserName: conta, IpAddress: `::ffff:${ip}`, Status: "0x18" });
+  const conectar = (token: string, de: string) => {
+    const req = pedido(token, sinal());
+    req.headers.set("x-forwarded-for", de);
+    return receberSinal(bd, req);
+  };
+  await chega(dc1, 4771, 600, kerberos("192.0.2.12"));
+  await chega(dc2, 4771, 600.1, kerberos("192.0.2.21"));
+  const filtro = { desde, ate: new Date(agora) };
+  const total = async (f = {}) => (await falhasPorIntervalo(bd, { ...filtro, ...f }, "day")).reduce((soma, d) => soma + d.total, 0);
+  expect(await total()).toBe(2); // sem saber o endereço dos servidores, nada é escondido
+
+  await conectar(dc1, "192.0.2.11");
+  await conectar(dc2, "198.51.100.9, ::ffff:192.0.2.12");
+  // Continuam aparecendo: sem original, de outra conta, fora do instante e feita no próprio DC.
+  await chega(dc1, 4771, 500, kerberos("192.0.2.12"));
+  await chega(dc2, 4771, 497, kerberos("192.0.2.21"));
+  await chega(dc1, 4771, 400, kerberos("192.0.2.12"));
+  await chega(dc2, 4771, 400, kerberos("192.0.2.21", "jose.teste"));
+  await chega(dc2, 4771, 300, kerberos("192.0.2.12"));
+  expect(await total()).toBe(6);
+  const log = await listarEventos(bd, { tipos: TODOS }, 10);
+  expect(log).toHaveLength(6);
+  expect(log.at(-1)).toMatchObject({ detalhe: "de 192.0.2.21 · Kerberos", servidor: "DC02" });
+  const idDoDc1 = Number(log.find((e) => e.servidor === "DC01")!.chave.split("-")[0]);
+  expect(await total({ servidorId: idDoDc1 })).toBe(2);
+  expect(await listarEventos(bd, { tipos: TODOS, servidorId: idDoDc1 }, 10)).toHaveLength(2);
+
+  // O original em NTLM, que o outro DC grava como 4625, também vale.
+  await chega(dc1, 4771, 200, kerberos("192.0.2.12"));
+  await chega(dc2, 4625, 200, { ...ntlm, WorkstationName: "NOTE-7", IpAddress: "192.0.2.7", LogonType: "3", LogonProcessName: "NtLmSsp " });
+  expect(await total()).toBe(7);
+  expect((await contasComFalhas(bd, filtro, 10))[0]).toMatchObject({ conta: "maria.teste", total: 6 });
+});
+
 test("o log filtra por servidor, tipo e texto, e continua do ponto em que parou", async () => {
   for (const segundos of [500, 400, 300]) await chega(dc1, 4771, segundos, { IpAddress: "192.0.2.21", Status: "0x18" });
   await chega(dc2, 4740, 200, { TargetDomainName: "PC-021" });

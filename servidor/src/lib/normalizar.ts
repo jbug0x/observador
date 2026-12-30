@@ -4,6 +4,9 @@ export type DadosDoEvento = Record<string, string>;
 
 const VAZIOS = new Set(["", "-", "S-1-0-0", "::", "0.0.0.0"]);
 
+/** Um IPv4 pode vir escrito como IPv6 (::ffff:192.0.2.1). Aqui fica sempre igual, para comparar. */
+export const lerIp = (valor: string | null | undefined) => valor?.trim().replace(/^::ffff:/i, "").slice(0, 64) || null;
+
 export function normalizar(canal: string, eventoId: number, dados: DadosDoEvento) {
   const campo = (...nomes: string[]) => {
     for (const nome of nomes) {
@@ -27,7 +30,7 @@ export function normalizar(canal: string, eventoId: number, dados: DadosDoEvento
     autorNome: campo("SubjectUserName"),
     autorSid: campo("SubjectUserSid"),
     maquina: maquina?.replace(/^\\+/, "") || null,
-    ip: campo("IpAddress")?.replace(/^::ffff:/i, "") ?? null,
+    ip: lerIp(campo("IpAddress")),
     codigo: codigo?.toLowerCase() ?? null,
   };
 }

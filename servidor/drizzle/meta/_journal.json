@@ -22,6 +22,13 @@
       "when": 1798565325809,
       "tag": "0002_busca_por_conta",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798635031750,
+      "tag": "0003_endereco_do_servidor",
+      "breakpoints": true
     }
   ]
 }

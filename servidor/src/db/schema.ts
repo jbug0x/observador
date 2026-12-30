@@ -39,6 +39,8 @@ export const servidores = pgTable(
     ativo: boolean("ativo").notNull().default(true),
     versaoAgente: text("versao_agente"),
     perfil: text("perfil"),
+    /** De onde o agente se conecta. Serve para reconhecer falhas repassadas por outro DC. */
+    endereco: text("endereco"),
     ultimoSinalEm: instante("ultimo_sinal_em"),
     criadoEm: instante("criado_em").notNull().defaultNow(),
   },

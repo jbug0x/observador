@@ -5,7 +5,7 @@ import { eventos, lacunas, medicoes, servidores } from "@/db/schema";
 import { lerConfiguracoes } from "./configuracoes";
 import { ErroDeCorpo, lerJson } from "./corpo";
 import { criarLimite } from "./limite";
-import { normalizar } from "./normalizar";
+import { lerIp, normalizar } from "./normalizar";
 import { diaUtc, garantirParticoes } from "./particoes";
 import { esquemaEvento, esquemaLote, esquemaPulso, esquemaSinal } from "./protocolo";
 import { guardarPulso, usoDaMemoria } from "./pulsos";
@@ -94,11 +94,13 @@ export const receberSinal = (bd: Bd, req: Request) =>
     if (!lido.success) return falha(400, "Sinal inválido.");
     const { versao, perfil, canais, saude, lacunas: informadas } = lido.data;
     const agora = new Date();
+    // O último é o que o Caddy viu; os anteriores podem ter sido inventados por quem enviou.
+    const endereco = lerIp(req.headers.get("x-forwarded-for")?.split(",").at(-1));
 
     await bd.transaction(async (tx) => {
       await tx
         .update(servidores)
-        .set({ versaoAgente: versao, perfil, ultimoSinalEm: agora })
+        .set({ versaoAgente: versao, perfil, ultimoSinalEm: agora, ...(endereco && { endereco }) })
         .where(eq(servidores.id, servidorId));
       await tx.insert(medicoes).values({ servidorId, recebidoEm: agora, saude, canais }).onConflictDoNothing();
       for (const { canal, inicio, fim } of informadas) {

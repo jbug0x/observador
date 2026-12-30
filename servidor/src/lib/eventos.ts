@@ -5,7 +5,7 @@ import type { Bd } from "@/db/conexao";
 import { eventos, servidores } from "@/db/schema";
 import { dataHora, dia, hora } from "./datas";
 import { descrever, EVENTOS_DE_FALHA, type Descricao } from "./explicacoes";
-import { POR_LDAP } from "./falhas";
+import { COPIA_DE_OUTRO_DC, POR_LDAP } from "./falhas";
 import { pode } from "./papeis";
 import type { Papel } from "@/db/schema";
 
@@ -51,7 +51,8 @@ export type FiltroDeEventos = { tipos: TipoDeEvento[]; servidorId?: number; text
 
 /**
  * Do mais recente para o mais antigo. Lê o dobro do pedido porque, no NTLM, o Windows grava a mesma
- * falha como 4776 e 4625 no mesmo servidor: só o 4625, mais completo, aparece.
+ * falha como 4776 e 4625 no mesmo servidor: só o 4625, mais completo, aparece. A cópia que um DC
+ * repassa ao outro também fica de fora.
  */
 export async function listarEventos(bd: Bd, { tipos, servidorId, texto, conta, desde, antes }: FiltroDeEventos, limite: number) {
   if (tipos.length === 0) return [];
@@ -91,8 +92,13 @@ export async function listarEventos(bd: Bd, { tipos, servidorId, texto, conta, d
         ) as tem_par
       from (
         select servidor_id, registro, ocorrido_em, evento_id, canal, codigo, alvo_nome, autor_nome, maquina, ip, dados
-        from ${eventos}
-        where ${sql.join(partes, sql` and `)}
+        from (
+          select * from ${eventos}
+          where ${sql.join(partes, sql` and `)}
+          order by ocorrido_em desc
+          offset 0
+        ) eventos
+        where not ${COPIA_DE_OUTRO_DC}
         order by ocorrido_em desc
         limit ${limite * 2 + 2}
       ) recentes
