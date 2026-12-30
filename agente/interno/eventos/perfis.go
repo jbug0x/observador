@@ -24,6 +24,8 @@ func (s Seletor) mesmo(o Seletor) bool {
 const (
 	auditoria = "Microsoft-Windows-Security-Auditing"
 	registro  = "Microsoft-Windows-Eventlog"
+
+	canalDeImpressao = "Microsoft-Windows-PrintService/Admin"
 )
 
 func seguranca(ids ...int) []Seletor {
@@ -34,9 +36,18 @@ func seguranca(ids ...int) []Seletor {
 	return s
 }
 
-func basico() []Seletor {
+func de(canal, provedor string, ids ...int) []Seletor {
+	var s []Seletor
+	for _, id := range ids {
+		s = append(s, Seletor{Canal: canal, Provedor: provedor, ID: id})
+	}
+	return s
+}
+
+// comum interessa em qualquer servidor.
+func comum() []Seletor {
 	return append(seguranca(
-		4624, 4625, 4740, 4767, // logons e bloqueios
+		4625, 4740, 4767, // falhas de logon e bloqueios
 		4720, 4722, 4723, 4724, 4725, 4726, 4738, 4781, // contas
 		4731, 4732, 4733, 4734, // grupos locais
 		4719, // política de auditoria
@@ -48,6 +59,32 @@ func basico() []Seletor {
 		Seletor{Canal: "System", Provedor: "EventLog", ID: 6008},
 		Seletor{Canal: "System", Provedor: "User32", ID: 1074},
 	)
+}
+
+func basico() []Seletor {
+	return append(comum(), seguranca(4624)...) // logons certos
+}
+
+// Em servidores com uma função só, os logons certos ficam de fora: são muitos e desviam do foco.
+func comFuncao() []Seletor {
+	return append(comum(), de("System", "Service Control Manager", 7031, 7034)...) // serviço caiu
+}
+
+func impressao() []Seletor {
+	return append(comFuncao(), de(canalDeImpressao, "Microsoft-Windows-PrintService",
+		372, 314, // documento não impresso
+		315, 319, 320, 361, 367, // impressora indisponível
+		99, 363, // o spooler falhou
+		215, 808, // driver e módulo recusados
+	)...)
+}
+
+func arquivos() []Seletor {
+	lista := append(comFuncao(), de("System", "disk", 7, 11, 52, 153)...)
+	// O provedor do NTFS mudou de nome conforme a versão do Windows.
+	lista = append(lista, de("System", "Ntfs", 55, 131)...)
+	lista = append(lista, de("System", "Microsoft-Windows-Ntfs", 55, 131, 140)...)
+	return append(lista, de("System", "volsnap", 25, 36)...) // versões anteriores perdidas
 }
 
 func controladorDeDominio() []Seletor {
@@ -67,7 +104,9 @@ type perfil struct {
 }
 
 var perfis = map[string]perfil{
-	"basico": {basico, []string{"EventLog", "W32Time"}},
+	"basico":    {basico, []string{"EventLog", "W32Time"}},
+	"impressao": {impressao, []string{"EventLog", "W32Time", "Spooler", "LanmanServer"}},
+	"arquivos":  {arquivos, []string{"EventLog", "W32Time", "LanmanServer"}},
 	"controlador-de-dominio": {controladorDeDominio,
 		[]string{"EventLog", "W32Time", "NTDS", "Netlogon", "Kdc", "DNS", "DFSR", "ADWS"}},
 }

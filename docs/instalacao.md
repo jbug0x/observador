@@ -114,7 +114,13 @@ No Windows, como administrador, com o `ca.crt` da pasta `certificados` do servid
 .\instalar-agente.ps1 -Servidor https://observador.exemplo.local -ArquivoCA .\ca.crt -Perfil controlador-de-dominio -Conta 'EXEMPLO\observador-svc$'
 ```
 
-O token é pedido na tela, para não ficar no histórico. Em servidores que não são controladores de domínio, use `-Perfil basico` e deixe `-Conta` de fora: o agente usa uma conta virtual própria.
+O token é pedido na tela, para não ficar no histórico. Em servidores que não são controladores de domínio, deixe `-Conta` de fora: o agente usa uma conta virtual própria. Escolha o perfil conforme a função:
+
+| Servidor | Perfil |
+|---|---|
+| Impressão | `-Perfil impressao` |
+| Arquivos | `-Perfil arquivos` |
+| Outros | `-Perfil basico` |
 
 Em até um minuto o servidor aparece em **Servidores**. O log fica em `C:\ProgramData\Observador\agente.log`.
 

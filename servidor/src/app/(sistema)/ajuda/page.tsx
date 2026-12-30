@@ -142,6 +142,11 @@ function assuntos({ retencaoDias, semSinalMinutos, discoLivreMinimo, sessaoHoras
               <strong>Problema na coleta:</strong> os eventos podem não estar chegando. É o caso de um agente há mais de {semSinalMinutos} minutos sem sinal.
             </li>
           </Lista>
+          <Subtitulo>Impressão e arquivos</Subtitulo>
+          <p>
+            Nos servidores de impressão, a página começa pelo spooler e pelas falhas de cada impressora. Nos de arquivos, pelo espaço e pelos erros de disco. O
+            nome dos documentos impressos não é coletado, nem quem abre ou apaga arquivos.
+          </p>
           <Subtitulo>Agente sem sinal</Subtitulo>
           <p>
             Confira se o servidor está ligado e se o serviço <strong>Observador</strong> está em execução nele. Enquanto isso, os eventos esperam no log do

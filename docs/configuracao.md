@@ -45,7 +45,7 @@ servidor: https://observador.exemplo.local
 arquivo_token: C:\ProgramData\Observador\token
 arquivo_ca: C:\ProgramData\Observador\ca.crt
 
-# basico ou controlador-de-dominio
+# basico, impressao, arquivos ou controlador-de-dominio
 perfil: controlador-de-dominio
 
 # Ajustes sobre o perfil (opcional)
@@ -63,6 +63,7 @@ ignorar:
 servicos: [Spooler]
 ```
 
+- Para mudar o perfil de um servidor já instalado, atualize antes o agente, edite `perfil` como administrador e rode `Restart-Service Observador`. Uma versão antiga do agente não inicia com um perfil que não conhece.
 - O padrão é `C:\ProgramData\Observador\agente.yaml`. Outro caminho pode ser indicado com `-config`.
 - Uma opção escrita errada impede o agente de iniciar, em vez de ser ignorada.
 - `servidor` precisa usar `https`. Só `localhost` aceita `http`, para desenvolvimento.

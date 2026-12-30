@@ -1,6 +1,6 @@
 // O que os códigos do Windows querem dizer, em linguagem comum.
 
-import { SEM_ERRO } from "./normalizar";
+import { CANAL_DE_IMPRESSAO, parametro, SEM_ERRO } from "./normalizar";
 
 const KERBEROS: Record<string, string> = {
   "0x6": "Conta não existe",
@@ -115,13 +115,40 @@ const TITULOS: Record<number, string> = {
   41: "Reiniciou sem desligar corretamente",
   6008: "Desligamento inesperado",
   1074: "Reinício ou desligamento pedido",
+  7031: "Serviço parou de repente",
+  7034: "Serviço parou de repente",
+  7: "Disco com setor defeituoso",
+  11: "Erro no controlador de disco",
+  52: "Disco prestes a falhar",
+  153: "Disco demorou e a operação foi repetida",
+  55: "Sistema de arquivos corrompido",
+  131: "Sistema de arquivos corrompido, sem reparo automático",
+  140: "Falha ao gravar no disco",
+  25: "Versões anteriores apagadas por falta de espaço",
+  36: "Versões anteriores apagadas pelo limite de espaço",
 };
+const TITULOS_DE_IMPRESSAO: Record<number, string> = {
+  372: "Documento não impresso",
+  314: "Impressão parou no meio",
+  315: "Impressora não compartilhada",
+  319: "Impressora sem driver",
+  320: "Impressora sem porta",
+  361: "Impressora não abriu a porta",
+  367: "Impressora não iniciou",
+  215: "Driver de impressora não instalado",
+  808: "Spooler recusou um módulo",
+  99: "Spooler parou por erro grave",
+  363: "Spooler não iniciou",
+};
+/** Falhas que dizem respeito a uma impressora. */
+export const FALHAS_DE_IMPRESSORA = [372, 314, 315, 319, 320, 361, 367] as const;
+export const ERROS_DE_DISCO = [7, 11, 52, 55, 131, 140, 153] as const;
 const MEMBROS = new Set([4728, 4729, 4732, 4733, 4756, 4757]);
-const GRAVES = new Set([4740, 1102, 104, 41, 6008]);
+const GRAVES = new Set([4740, 1102, 104, 41, 6008, 7, 52, 55, 131, 140]);
 
 export type Descricao = {
   titulo: string;
-  /** Conta, grupo, serviço ou objeto do evento. */
+  /** Conta, grupo, serviço, impressora ou objeto do evento. */
   quem: string | null;
   detalhe: string;
   tom: "falha" | "alerta" | "ok" | "neutro";
@@ -129,6 +156,10 @@ export type Descricao = {
 
 /** "CN=Maria Teste,OU=..." vira "Maria Teste". */
 const nomeDoObjeto = (dn: string | undefined) => (dn && dn !== "-" ? (/^(?:CN|OU|DC)=((?:\\.|[^,])+)/i.exec(dn)?.[1] ?? dn).replace(/\\(.)/g, "$1") : null);
+
+const DO_DISCO = new Set<number>([...ERROS_DE_DISCO, 25, 36]);
+/** O NTFS informa a letra; o driver de disco, só o dispositivo. */
+const discoDoEvento = (dados: Record<string, string>) => dados.DriveName || dados.VolumeName || dados.DeviceName || dados.VolumeId || dados["1"] || null;
 
 /** Conta em uma linha o que aconteceu. */
 export function descrever(e: {
@@ -155,6 +186,15 @@ export function descrever(e: {
       tom: certo ? "ok" : "alerta",
     };
   }
+  if (e.canal === CANAL_DE_IMPRESSAO) {
+    const erro = eventoId === 372 ? parametro(dados, 10) : null;
+    return {
+      titulo: TITULOS_DE_IMPRESSAO[eventoId] ?? `Evento ${eventoId}`,
+      quem: e.alvo,
+      detalhe: juntar(e.autor && `de ${e.autor}`, e.computador && `a partir de ${e.computador}`, erro && erro !== "0" && `código ${erro}`),
+      tom: eventoId === 99 || eventoId === 363 ? "falha" : "alerta",
+    };
+  }
   const titulo = TITULOS[eventoId] ?? `Evento ${eventoId}`;
   const tom = GRAVES.has(eventoId) ? "falha" : e.canal === "Security" ? "ok" : "neutro";
   if (e.canal !== "Security") {
@@ -164,6 +204,8 @@ export function descrever(e: {
       const campo = (n: number) => dados[`param${n}`] ?? dados[n];
       return { titulo, quem: campo(7) ?? null, detalhe: juntar(campo(5), campo(3)), tom: "alerta" };
     }
+    if (eventoId === 7031 || eventoId === 7034) return { titulo, quem: parametro(dados, 1), detalhe: "", tom: "alerta" };
+    if (DO_DISCO.has(eventoId)) return { titulo, quem: discoDoEvento(dados), detalhe: "", tom: tom === "falha" ? tom : "alerta" };
     return { titulo, quem: null, detalhe: "", tom };
   }
   if (eventoId === 4740) return { titulo, quem: e.alvo, detalhe: e.computador ? `a partir de ${e.computador}` : "computador não informado", tom };

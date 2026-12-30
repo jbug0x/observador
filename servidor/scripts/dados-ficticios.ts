@@ -1,4 +1,4 @@
-// Enche o banco local com dois servidores e eventos inventados, pelo mesmo caminho do agente.
+// Enche o banco local com dois controladores de domínio, um servidor de impressão, um de arquivos e eventos inventados, pelo mesmo caminho do agente.
 import { receberEventos, receberSinal } from "../src/lib/agente";
 import { criarServidor } from "../src/lib/servidores";
 import { abrirBd } from "./bd";
@@ -13,7 +13,7 @@ const { bd, conexao } = abrirBd();
 const MINUTO = 60_000;
 const agora = Date.now();
 const sufixo = agora.toString(36).slice(-4);
-const [dc1, dc2] = await Promise.all(["DC01", "DC02"].map((nome) => criarServidor(bd, `${nome}-${sufixo}`)));
+const [dc1, dc2, imp, arq] = await Promise.all(["DC01", "DC02", "IMP01", "ARQ01"].map((nome) => criarServidor(bd, `${nome}-${sufixo}`)));
 
 const enviar = async (receber: typeof receberEventos, token: string, corpo: unknown) => {
   const r = await receber(
@@ -88,5 +88,40 @@ const sinal = (extra: object, disco: number) => ({
 });
 await enviar(receberSinal, dc1.token, sinal({ modo: "retain", tamanho_bytes: GB }, 40));
 await enviar(receberSinal, dc2.token, sinal({}, 6));
+
+const outro = (canal: string, provedor: string, id: number, minutosAtras: number, dados: Record<string, string>) => ({
+  ...evento(id, minutosAtras, dados),
+  canal,
+  provedor,
+});
+const impressao = (id: number, minutosAtras: number, dados: Record<string, string>) =>
+  outro("Microsoft-Windows-PrintService/Admin", "Microsoft-Windows-PrintService", id, minutosAtras, dados);
+await enviar(receberEventos, imp.token, {
+  eventos: [
+    ...[5, 7, 40].map((m) => impressao(372, m, { param2: "maria.teste", param3: "RH-01", param9: "\\\\PC-021", param10: "5" })),
+    impressao(320, 90, { param1: "Financeiro", param2: "IP_192.0.2.80" }),
+    outro("System", "Service Control Manager", 7034, 45, { param1: "Spooler de Impressão", param2: "1" }),
+  ],
+});
+await enviar(receberEventos, arq.token, {
+  eventos: [
+    outro("System", "disk", 153, 200, { "1": "\\Device\\Harddisk1\\DR1" }),
+    outro("System", "Ntfs", 55, 190, { DriveName: "D:" }),
+  ],
+});
+const comFuncao = (perfil: string, discos: [string, number, number][], servicos: string[]) => {
+  const base = sinal({}, 40);
+  return {
+    ...base,
+    perfil,
+    saude: {
+      ...base.saude,
+      discos: discos.map(([nome, total, livre]) => ({ nome, total_bytes: total * GB, livre_bytes: livre * GB })),
+      servicos: servicos.map((nome) => ({ nome, estado: "em_execucao" })),
+    },
+  };
+};
+await enviar(receberSinal, imp.token, comFuncao("impressao", [["C:", 100, 60]], ["Spooler", "LanmanServer"]));
+await enviar(receberSinal, arq.token, comFuncao("arquivos", [["C:", 100, 60], ["D:", 2000, 90], ["E:", 4000, 2600]], ["LanmanServer"]));
 await conexao.end();
-console.log(`Servidores ${dc1.nome} e ${dc2.nome} criados com eventos fictícios.`);
+console.log(`Servidores ${[dc1, dc2, imp, arq].map((s) => s.nome).join(", ")} criados com eventos fictícios.`);

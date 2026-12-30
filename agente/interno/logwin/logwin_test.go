@@ -69,7 +69,7 @@ func TestMarcadorInexistenteViraLacuna(t *testing.T) {
 }
 
 func TestConsultaDosPerfisEhAceita(t *testing.T) {
-	for _, nome := range []string{"basico", "controlador-de-dominio"} {
+	for _, nome := range []string{"basico", "impressao", "arquivos", "controlador-de-dominio"} {
 		lista, _, err := eventos.Perfil(nome)
 		if err != nil {
 			t.Fatal(err)

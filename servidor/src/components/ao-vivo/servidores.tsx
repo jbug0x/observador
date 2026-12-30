@@ -32,12 +32,15 @@ export function ServidorAoVivo({
   inicial,
   filtroInicial,
   tipos,
+  foco,
   children,
 }: {
   id: number;
   inicial: DadosAoVivo;
   filtroInicial: FiltroAoVivo;
   tipos: TipoDeEvento[];
+  /** O que mais importa na função deste servidor. Vem antes das medidas. */
+  foco?: ReactNode;
   children: ReactNode;
 }) {
   const { filtro, consulta, mudar } = useFiltro(filtroInicial, "log");
@@ -61,6 +64,7 @@ export function ServidorAoVivo({
           ))}
         </ul>
       )}
+      {foco && <div className="mb-4">{foco}</div>}
       <div className="mb-4">
         <Secao titulo="Uso agora" lado={<Ritmo servidor={s} conectado={log.conectado} />}>
           <div className="grid gap-6 md:grid-cols-2">

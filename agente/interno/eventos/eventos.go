@@ -107,7 +107,29 @@ func LerXML(texto string) (Evento, error) {
 	if e.Canal == "" || e.Provedor == "" || e.OcorridoEm.IsZero() {
 		return Evento{}, fmt.Errorf("evento sem canal, provedor ou horário")
 	}
+	tirarDocumento(e)
 	return e, nil
+}
+
+// Onde cada evento de impressão traz o nome do documento.
+var campoDoDocumento = map[int]string{
+	307: "param2", 308: "param2", 309: "param2", 310: "param2", 311: "param2", 314: "param2", 352: "param2",
+	350: "param1", 372: "param1",
+}
+
+// tirarDocumento apaga o nome do documento impresso: ele pode revelar o conteúdo e nunca sai do servidor.
+func tirarDocumento(e Evento) {
+	if !strings.EqualFold(e.Provedor, "Microsoft-Windows-PrintService") {
+		return
+	}
+	campo := campoDoDocumento[e.ID]
+	for nome := range e.Dados {
+		// O nome do campo varia: param1, Param1 ou só a posição.
+		if campo != "" && (strings.EqualFold(nome, campo) || nome == strings.TrimPrefix(campo, "param")) ||
+			strings.Contains(strings.ToLower(nome), "document") {
+			delete(e.Dados, nome)
+		}
+	}
 }
 
 func folhas(nos []no, dados map[string]string) {

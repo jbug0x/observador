@@ -9,6 +9,23 @@ const VAZIOS = new Set(["", "-", "S-1-0-0", "::", "0.0.0.0"]);
 /** Um IPv4 pode vir escrito como IPv6 (::ffff:192.0.2.1). Aqui fica sempre igual, para comparar. */
 export const lerIp = (valor: string | null | undefined) => valor?.trim().replace(/^::ffff:/i, "").slice(0, 64) || null;
 
+export const CANAL_DE_IMPRESSAO = "Microsoft-Windows-PrintService/Admin";
+
+// Posição da impressora, do dono do documento e do computador dele em cada evento de impressão.
+const IMPRESSAO: Record<number, { impressora: number; dono?: number; maquina?: number }> = {
+  314: { impressora: 4, dono: 3 },
+  315: { impressora: 2 },
+  319: { impressora: 1 },
+  320: { impressora: 1 },
+  361: { impressora: 1 },
+  367: { impressora: 1 },
+  372: { impressora: 3, dono: 2, maquina: 9 },
+};
+
+/** O nome do campo muda conforme a versão do Windows: param1, Param1 ou só a posição. */
+export const parametro = (dados: DadosDoEvento, n: number | undefined) =>
+  n === undefined ? null : (dados[`param${n}`] ?? dados[`Param${n}`] ?? dados[n])?.trim() || null;
+
 export function normalizar(canal: string, eventoId: number, dados: DadosDoEvento) {
   const campo = (...nomes: string[]) => {
     for (const nome of nomes) {
@@ -17,6 +34,18 @@ export function normalizar(canal: string, eventoId: number, dados: DadosDoEvento
     }
     return null;
   };
+  if (canal === CANAL_DE_IMPRESSAO) {
+    const onde = IMPRESSAO[eventoId];
+    return {
+      alvoNome: onde ? parametro(dados, onde.impressora) : campo("DriverName", "PluginDllName"),
+      alvoSid: null,
+      autorNome: parametro(dados, onde?.dono),
+      autorSid: null,
+      maquina: parametro(dados, onde?.maquina)?.replace(/^\\+/, "") || null,
+      ip: null,
+      codigo: null,
+    };
+  }
   const seguranca = canal === "Security";
 
   // No 4740, o Windows põe a máquina de origem em TargetDomainName, apesar do nome.

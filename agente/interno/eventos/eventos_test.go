@@ -81,3 +81,43 @@ func TestConsultaFiltraFalhasEEscapaCanal(t *testing.T) {
 		t.Error(c)
 	}
 }
+
+func TestNomeDoDocumentoNaoSaiDoServidor(t *testing.T) {
+	impressao := strings.NewReplacer("Microsoft-Windows-Security-Auditing", "Microsoft-Windows-PrintService", ">4740<", ">372<").Replace(modelo)
+	for _, dados := range []string{
+		`<EventData><Data Name='param1'>sigiloso.docx</Data><Data Name='param2'>maria.teste</Data></EventData>`,
+		`<EventData><Data>sigiloso.docx</Data><Data>maria.teste</Data></EventData>`,
+		`<UserData><X><Param1>sigiloso.docx</Param1><Param2>maria.teste</Param2></X></UserData>`,
+		`<EventData><Data Name='JobOrDocumentName'>sigiloso.docx</Data><Data Name='UserName'>maria.teste</Data></EventData>`,
+	} {
+		e, err := LerXML(strings.Replace(impressao, "%DADOS%", dados, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(e.Dados) != 1 {
+			t.Errorf("deveria restar só o usuário: %v", e.Dados)
+		}
+	}
+}
+
+func TestPerfisComFuncaoTemFocoProprio(t *testing.T) {
+	for nome, esperado := range map[string]Evento{
+		"impressao": {Canal: canalDeImpressao, Provedor: "Microsoft-Windows-PrintService", ID: 372},
+		"arquivos":  {Canal: "System", Provedor: "disk", ID: 7},
+	} {
+		lista, _, err := Perfil(nome)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !Interessa(lista, esperado) || !Interessa(lista, Evento{Provedor: auditoria, ID: 4625}) {
+			t.Errorf("%s: falta um evento", nome)
+		}
+		if Interessa(lista, Evento{Provedor: auditoria, ID: 4624}) {
+			t.Errorf("%s: não deveria coletar logons certos", nome)
+		}
+	}
+	lista, _, _ := Perfil("basico")
+	if !Interessa(lista, Evento{Provedor: auditoria, ID: 4624}) {
+		t.Error("o básico deixou de coletar logons certos")
+	}
+}

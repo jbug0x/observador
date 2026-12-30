@@ -11,7 +11,7 @@
 param(
     [ValidatePattern('^https://[A-Za-z0-9.-]+(:\d+)?$')][string]$Servidor,
     [string]$ArquivoCA,
-    [ValidateSet('basico', 'controlador-de-dominio')][string]$Perfil,
+    [ValidateSet('basico', 'impressao', 'arquivos', 'controlador-de-dominio')][string]$Perfil,
     # Conta gMSA, obrigatória em controladores de domínio. Sem ela, usa a conta virtual do serviço.
     [ValidatePattern('^[^\\]+\\[^\\]+\$$')][string]$Conta
 )

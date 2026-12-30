@@ -83,11 +83,14 @@ Cada agente usa um perfil, conforme a função do servidor:
 | Perfil | Para | Coleta |
 |---|---|---|
 | `basico` | Qualquer Windows Server | Falhas de logon, bloqueios, contas e grupos locais, log apagado, serviço instalado, desligamentos e saúde |
+| `impressao` | Servidores de impressão | O básico sem os logons certos, mais documentos não impressos, impressoras com defeito, drivers recusados e o spooler |
+| `arquivos` | Servidores de arquivos | O básico sem os logons certos, mais erros de disco e do NTFS, perda de versões anteriores e o serviço de compartilhamento |
 | `controlador-de-dominio` | DCs | Tudo do básico, mais Kerberos, NTLM, contas e grupos do domínio, objetos do AD e replicação |
 
 - O perfil é definido no próprio servidor. O sistema central não consegue ampliar o que o agente coleta.
 - O administrador do servidor pode acrescentar ou retirar eventos no arquivo do agente.
-- Novos perfis, como servidor de arquivos ou de impressão, podem ser contribuídos sem mudar o restante do sistema.
+- A página do servidor mostra primeiro o que importa para o perfil: as falhas por impressora ou o espaço e os erros de disco.
+- Novos perfis podem ser contribuídos sem mudar o restante do sistema.
 - Fora de um domínio não existe gMSA. Nesse caso, o serviço usa uma conta virtual (`NT SERVICE\...`), também limitada à leitura de logs.
 
 ### Funcionamento
@@ -149,6 +152,33 @@ Quando alguém erra a senha em uma estação, o DC normalmente registra 4771 ou 
 | System | 7045 | Serviço instalado |
 | System | 41, 6008 | Desligamento inesperado |
 | System | 1074 | Desligamento ou reinício solicitado |
+
+### Servidores de impressão
+
+Canal `Microsoft-Windows-PrintService/Admin`, já ligado no Windows. O provedor é `Microsoft-Windows-PrintService`.
+
+| ID | Significado |
+|---|---|
+| 372, 314 | Documento não impresso, ou parado no meio |
+| 315, 319, 320, 361, 367 | Impressora não compartilhada, sem driver, sem porta ou que não iniciou |
+| 99, 363 | O spooler falhou |
+| 215, 808 | Driver não instalado, módulo recusado pelo spooler |
+
+O agente apaga o **nome do documento** antes de enviar, mesmo em eventos de impressão incluídos à mão. O nome de quem imprimiu e o do computador são enviados nas falhas.
+
+### Servidores de arquivos
+
+Canal `System`. Não exige ligar nenhuma auditoria.
+
+| Provedor | ID | Significado |
+|---|---|---|
+| disk | 7, 11, 52, 153 | Setor defeituoso, erro no controlador, disco prestes a falhar, operação repetida |
+| Ntfs, Microsoft-Windows-Ntfs | 55, 131, 140 | Sistema de arquivos corrompido, falha de gravação (o 140 só no segundo provedor) |
+| volsnap | 25, 36 | Versões anteriores apagadas por falta de espaço |
+
+Quem abre, muda ou apaga arquivos não é coletado.
+
+Os dois perfis também coletam o 7031 e o 7034 do `Service Control Manager`: um serviço parou de repente.
 
 ### Logins que deram certo
 

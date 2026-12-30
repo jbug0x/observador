@@ -62,6 +62,15 @@ Uma conta que bloqueia sem parar avisa no máximo uma vez por hora. Um servidor 
 
 Se o próprio Observador parar, nenhum aviso é enviado.
 
+## Servidores de impressão e de arquivos
+
+Com o perfil certo no agente, a página do servidor começa pelo que importa na função dele:
+
+- **Impressão:** situação do spooler e falhas das últimas 24 horas, por impressora.
+- **Arquivos:** espaço de cada disco e erros de disco dos últimos 7 dias.
+
+Os detalhes ficam no log da mesma página, no tipo **Sistema**. Para mudar o perfil, veja a [configuração](configuracao.md#agente-agenteyaml).
+
 ## Situação dos servidores
 
 | Situação | O que quer dizer |
