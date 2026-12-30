@@ -60,6 +60,16 @@ Para conferir a configuração e o acesso aos logs, sem enviar nada:
 .\observador-agente.exe -verificar
 ```
 
+Para não coletar os logins que deram certo:
+
+```yaml
+incluir:
+  - { canal: Security, provedor: Microsoft-Windows-Security-Auditing, id: 4768, so_falhas: true }
+  - { canal: Security, provedor: Microsoft-Windows-Security-Auditing, id: 4776, so_falhas: true }
+ignorar:
+  - { canal: Security, provedor: Microsoft-Windows-Security-Auditing, id: 4624 }
+```
+
 O sistema central não altera esse arquivo nem amplia a coleta.
 
 ## Tela de administração

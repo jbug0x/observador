@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BOTAO_PRINCIPAL } from "./ui";
+import { BOTAO_DISCRETO, BOTAO_PRINCIPAL } from "./ui";
 
 /** Janela por cima da tela. Fecha com Esc, no botão ou clicando fora. */
 export function JanelaAberta({ titulo, larga, fechar, children }: { titulo: string; larga?: boolean; fechar: () => void; children: ReactNode }) {
@@ -34,11 +34,11 @@ export function JanelaAberta({ titulo, larga, fechar, children }: { titulo: stri
 }
 
 /** Botão que abre uma janela. */
-export function Janela({ botao, titulo, children }: { botao: string; titulo: string; children: ReactNode }) {
+export function Janela({ botao, titulo, discreto, children }: { botao: string; titulo: string; discreto?: boolean; children: ReactNode }) {
   const [aberta, setAberta] = useState(false);
   return (
     <>
-      <button type="button" className={BOTAO_PRINCIPAL} onClick={() => setAberta(true)}>
+      <button type="button" className={discreto ? BOTAO_DISCRETO : BOTAO_PRINCIPAL} onClick={() => setAberta(true)}>
         {botao}
       </button>
       {aberta && (

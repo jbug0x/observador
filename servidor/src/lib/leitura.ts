@@ -91,9 +91,17 @@ const maisComum = <T extends string | null>(valores: T[]) => {
 };
 const enumerar = (itens: string[]) => (itens.length > 1 ? `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}` : itens[0]);
 
+export type LoginCerto = { em: number; quando: string; via: string; origem: string | null };
+export type Contexto = {
+  outrasContas: number;
+  trocaDeSenha: string | null;
+  /** Do mais recente para o mais antigo. Nulo se os servidores ainda não enviam logins certos. */
+  logins: LoginCerto[] | null;
+};
+
 export type Leitura = { titulo: string; sinais: string[]; conferir: string[] };
 
-export function ler(tentativas: Tentativa[], contexto: { outrasContas: number; trocaDeSenha: string | null }): Leitura | null {
+export function ler(tentativas: Tentativa[], contexto: Contexto): Leitura | null {
   if (tentativas.length === 0) return null;
   const motivo = maisComum(tentativas.map((t) => t.motivo));
   const via = maisComum(tentativas.map((t) => t.via));
@@ -122,6 +130,19 @@ export function ler(tentativas: Tentativa[], contexto: { outrasContas: number; t
   }
   if (deSenha && contexto.trocaDeSenha) sinais.push(`A senha da conta foi trocada em ${contexto.trocaDeSenha}. Algum aparelho ou sistema pode ter ficado com a antiga.`);
 
+  const ultimaFalha = Math.max(...tentativas.map((t) => t.em));
+  const primeiraFalha = Math.min(...tentativas.map((t) => t.em));
+  const mesmoLugar = (l: LoginCerto) => l.via === via && l.origem?.toLowerCase() === origem?.toLowerCase();
+  const ultimoLogin = contexto.logins?.[0];
+  // Sem origem informada, não dá para saber se é o mesmo aparelho.
+  const resolvido = origem !== null && Boolean(contexto.logins?.some((l) => l.em > ultimaFalha && mesmoLugar(l)));
+  if (ultimoLogin) {
+    sinais.push(`O último login certo foi em ${ultimoLogin.quando}, de ${ultimoLogin.origem ?? "origem não informada"}, por ${ultimoLogin.via}.`);
+    if (!resolvido && deSenha && contexto.logins!.some((l) => l.em > primeiraFalha && !mesmoLugar(l))) {
+      sinais.push("A conta entra por outro caminho enquanto esse falha. Isso indica que a senha atual funciona e que a errada está só ali.");
+    }
+  } else if (contexto.logins) sinais.push("Nenhum login certo desta conta foi registrado no período.");
+
   const conferir: string[] = [];
   if (motivo === "Conta não existe") conferir.push("Confira se a conta foi renomeada ou excluída e se o nome está escrito certo onde ela é usada.");
   if (porLdap) {
@@ -135,10 +156,12 @@ export function ler(tentativas: Tentativa[], contexto: { outrasContas: number; t
     else conferir.push(`Veja o que usa essa conta em ${lugar}.`);
   }
   if (contexto.outrasContas >= 3 && origem) conferir.push(`Se você não reconhece ${lugar}, investigue: pode ser alguém testando senhas de várias contas.`);
-  conferir.push("Logins que deram certo não são coletados. Pergunte à pessoa se ela está entrando normalmente.");
+  if (!contexto.logins) conferir.push("Os servidores ainda não enviam os logins que deram certo. Pergunte à pessoa se ela está entrando normalmente.");
+  else if (!ultimoLogin) conferir.push("Pergunte à pessoa se ela está conseguindo entrar.");
 
   let titulo: string;
-  if (automatico && deSenha) titulo = "Parece uma senha antiga salva em algum lugar, tentando sozinha";
+  if (resolvido) titulo = "Parece resolvido: a conta entrou do mesmo lugar depois da última falha";
+  else if (automatico && deSenha) titulo = "Parece uma senha antiga salva em algum lugar, tentando sozinha";
   else if (automatico) titulo = "Parece um programa tentando sozinho, e não uma pessoa";
   else if (tentativas.length <= 5 && deSenha) titulo = "Poucas tentativas: pode ser só erro de digitação";
   else titulo = "Não há um padrão claro de tentativa automática";

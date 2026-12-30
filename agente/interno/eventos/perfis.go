@@ -36,7 +36,7 @@ func seguranca(ids ...int) []Seletor {
 
 func basico() []Seletor {
 	return append(seguranca(
-		4625, 4740, 4767, // falhas de logon e bloqueios
+		4624, 4625, 4740, 4767, // logons e bloqueios
 		4720, 4722, 4723, 4724, 4725, 4726, 4738, 4781, // contas
 		4731, 4732, 4733, 4734, // grupos locais
 		4719, // política de auditoria
@@ -51,18 +51,14 @@ func basico() []Seletor {
 }
 
 func controladorDeDominio() []Seletor {
-	s := append(basico(), seguranca(
-		4771,             // falha de pré-autenticação Kerberos
+	return append(basico(), seguranca(
+		4768, 4771, 4776, // Kerberos e NTLM
 		4741, 4742, 4743, // computadores
 		4727, 4728, 4729, 4730, // grupos globais
 		4754, 4756, 4757, 4758, // grupos universais
 		4739,             // política do domínio
 		5136, 5137, 5141, // objetos do AD
 	)...)
-	return append(s,
-		Seletor{Canal: "Security", Provedor: auditoria, ID: 4768, SoFalhas: true},
-		Seletor{Canal: "Security", Provedor: auditoria, ID: 4776, SoFalhas: true},
-	)
 }
 
 type perfil struct {
@@ -112,10 +108,18 @@ const porSelect = 15
 // bit "Falha de Auditoria" das palavras-chave do evento
 const palavraFalha = 0x10000000000000
 
+// Todo acesso a uma pasta do DC gera um 4624 por Kerberos: deixá-los de fora já aqui poupa o servidor.
+const semRede = `EventData[Data[@Name='LogonProcessName']!='Kerberos']`
+
 // Consulta monta o filtro que o próprio Windows aplica ao ler o canal.
 func Consulta(canal string, lista []Seletor) string {
 	var todos, falhas []string
+	logons := false
 	for _, s := range lista {
+		if s.ID == logonCerto && strings.EqualFold(s.Provedor, auditoria) {
+			logons = true
+			continue
+		}
 		termo := fmt.Sprintf("EventID=%d", s.ID)
 		if s.SoFalhas {
 			falhas = append(falhas, termo)
@@ -132,6 +136,9 @@ func Consulta(canal string, lista []Seletor) string {
 	}
 	escrever(todos, "")
 	escrever(falhas, fmt.Sprintf(" and band(Keywords,%d)", uint64(palavraFalha)))
+	if logons {
+		fmt.Fprintf(&b, `<Select Path="%s">*[System[(EventID=%d)] and %s]</Select>`, escapar(canal), logonCerto, semRede)
+	}
 	b.WriteString(`</Query></QueryList>`)
 	return b.String()
 }

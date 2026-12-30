@@ -8,7 +8,9 @@ export const ACOES = {
   entrada_recusada: "Entrada recusada",
   usuario_criado: "Criou usuário",
   usuario_alterado: "Alterou usuário",
+  usuario_removido: "Removeu usuário",
   senha_redefinida: "Redefiniu a senha de usuário",
+  logs_exportados: "Exportou logs",
 } as const;
 /** Ficam guardadas, sem aparecer: são rotina. */
 export type Acao = keyof typeof ACOES | "saiu" | "senha_trocada";
@@ -32,6 +34,7 @@ export async function listarRegistros(bd: Bd, filtro: { usuarioId?: number; ante
       ip: registrosAcesso.ip,
       nome: usuarios.nome,
       login: usuarios.login,
+      removidoEm: usuarios.removidoEm,
     })
     .from(registrosAcesso)
     .leftJoin(usuarios, eq(usuarios.id, registrosAcesso.usuarioId))

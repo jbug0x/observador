@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { obterBd } from "@/db";
 import { tentar, type EstadoForm } from "@/lib/acoes";
 import { exigir, ipDoPedido } from "@/lib/auth";
-import { alterarUsuario, criarUsuario, redefinirSenha } from "@/lib/usuarios";
+import { alterarUsuario, criarUsuario, redefinirSenha, removerUsuario } from "@/lib/usuarios";
 
 async function autorAdministrador() {
   const usuario = await exigir("administrar");
@@ -31,6 +32,17 @@ export async function acaoAlterar(id: number, _: EstadoForm, dados: FormData): P
     revalidatePath("/administracao/usuarios", "layout");
     return { sucesso: "Alterações salvas." };
   });
+}
+
+export async function acaoRemover(id: number): Promise<EstadoForm> {
+  const autor = await autorAdministrador();
+  const resultado = await tentar(async () => {
+    await removerUsuario(obterBd(), autor, id);
+    return {};
+  });
+  if (resultado.erro) return resultado;
+  revalidatePath("/administracao/usuarios");
+  redirect("/administracao/usuarios");
 }
 
 export async function acaoRedefinirSenha(id: number): Promise<EstadoForm> {

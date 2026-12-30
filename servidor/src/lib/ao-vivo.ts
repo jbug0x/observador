@@ -22,7 +22,7 @@ export type PeriodoDaTela = Exclude<Periodo, "90d">;
 
 export type FiltroAoVivo = { servidor: number | null; periodo: PeriodoDaTela; tipo: TipoDeEvento | null; q: string };
 
-const TIPOS: readonly string[] = ["falhas", "bloqueios", "alteracoes", "sistema"];
+const TIPOS: readonly string[] = ["falhas", "logins", "bloqueios", "alteracoes", "sistema"];
 
 export function lerFiltro(busca: Record<string, unknown>): FiltroAoVivo {
   const servidor = Number(busca.servidor);

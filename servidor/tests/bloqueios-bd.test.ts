@@ -21,7 +21,7 @@ let registro = 1;
 const TODOS = tiposDoPapel("administrador");
 
 beforeEach(async () => {
-  await conexao`truncate eventos, medicoes, lacunas, servidores, registros_acesso, sessoes, usuarios`;
+  await conexao`truncate eventos, medicoes, lacunas, servidores, registros_acesso, sessoes, filtros_salvos, usuarios`;
   dc1 = (await criarServidor(bd, "DC01")).token;
   dc2 = (await criarServidor(bd, "DC02")).token;
 });
@@ -191,6 +191,32 @@ test("a falha que um DC repassa ao outro aparece uma vez, com o computador verda
   await chega(dc2, 4625, 200, { ...ntlm, WorkstationName: "NOTE-7", IpAddress: "192.0.2.7", LogonType: "3", LogonProcessName: "NtLmSsp " });
   expect(await total()).toBe(7);
   expect((await contasComFalhas(bd, filtro, 10))[0]).toMatchObject({ conta: "maria.teste", total: 6 });
+});
+
+test("o login que deu certo aparece no log e na análise, sem contar como falha", async () => {
+  const kerberos = (status: string) => ({ IpAddress: "::ffff:192.0.2.21", Status: status });
+  await chega(dc1, 4771, 600, kerberos("0x18"));
+  await chega(dc1, 4768, 500, kerberos("0x0"));
+  // O LDAP grava em dobro também quando dá certo. A falha vizinha não se mistura com ele.
+  await chega(dc1, 4776, 300, { ...ntlm, Status: "0x00000000" });
+  await chega(dc1, 4624, 300, { ...ldap, Status: "", IpAddress: "192.0.2.50" });
+  await chega(dc1, 4776, 299.9, ntlm);
+
+  const ver = (tipos = TODOS) => listarEventos(bd, { tipos }, 10);
+  expect(await ver()).toHaveLength(4);
+  expect((await ver(["falhas"])).map((e) => e.titulo)).toEqual(["Senha errada", "Senha errada"]);
+  const [porLdap, porKerberos, ...resto] = await ver(["logins"]);
+  expect(resto).toEqual([]);
+  expect(porLdap).toMatchObject({ titulo: "Entrou", tom: "ok", detalhe: "de 192.0.2.50 · LDAP (sistema ligado ao AD)", conta: "maria.teste" });
+  expect(porKerberos).toMatchObject({ titulo: "Entrou", detalhe: "de 192.0.2.21 · Kerberos" });
+  expect(await ver(["alteracoes"])).toEqual([]);
+
+  const filtro = { desde, ate: new Date(agora) };
+  expect((await contasComFalhas(bd, filtro, 10))[0]).toMatchObject({ total: 2 });
+  const analise = (await analisarConta(bd, "tecnico", "maria.teste", "24h"))!;
+  expect(analise).toMatchObject({ total: 2, ultimoLogin: { em: ha(300).getTime(), origem: "192.0.2.50" } });
+  expect(analise.eventos).toHaveLength(4);
+  expect((await lerAoVivo(bd, "consulta", lerFiltro({ tipo: "logins" }), { so: "log" })).eventos).toEqual([]);
 });
 
 test("o log filtra por servidor, tipo e texto, e continua do ponto em que parou", async () => {

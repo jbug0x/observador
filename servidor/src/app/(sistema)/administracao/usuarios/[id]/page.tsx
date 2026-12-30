@@ -1,26 +1,28 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/avatar";
 import { Formulario } from "@/components/formulario";
+import { Janela } from "@/components/janela";
 import { Campo, Elo, Entrada, Secao } from "@/components/ui";
 import { obterBd } from "@/db";
 import { usuarios } from "@/db/schema";
 import { exigir } from "@/lib/auth";
 import { lerId } from "@/lib/ids";
-import { acaoAlterar, acaoRedefinirSenha } from "../acoes";
+import { naoRemovido } from "@/lib/usuarios";
+import { acaoAlterar, acaoRedefinirSenha, acaoRemover } from "../acoes";
 import { EscolhaPapel } from "../escolha-papel";
 
 export const metadata: Metadata = { title: "Usuário" };
 
 export default async function PaginaUsuario({ params }: { params: Promise<{ id: string }> }) {
-  await exigir("administrar");
+  const atual = await exigir("administrar");
   const id = lerId((await params).id);
   if (!id) notFound();
   const [usuario] = await obterBd()
     .select({ nome: usuarios.nome, login: usuarios.login, papel: usuarios.papel, ativo: usuarios.ativo })
     .from(usuarios)
-    .where(eq(usuarios.id, id));
+    .where(and(eq(usuarios.id, id), naoRemovido));
   if (!usuario) notFound();
   return (
     <>
@@ -47,10 +49,24 @@ export default async function PaginaUsuario({ params }: { params: Promise<{ id: 
             </label>
           </Formulario>
         </Secao>
-        <Secao titulo="Esqueceu a senha?">
-          <p className="mb-4 text-suave">Cria uma senha temporária e encerra as sessões abertas dessa pessoa.</p>
-          <Formulario acao={acaoRedefinirSenha.bind(null, id)} botao="Criar senha temporária" discreto />
-        </Secao>
+        <div className="grid gap-3">
+          <Secao titulo="Esqueceu a senha?">
+            <p className="mb-4 text-suave">Cria uma senha temporária e encerra as sessões abertas dessa pessoa.</p>
+            <Formulario acao={acaoRedefinirSenha.bind(null, id)} botao="Criar senha temporária" discreto />
+          </Secao>
+          {atual.id !== id && (
+            <Secao titulo="Remover usuário">
+              <p className="mb-4 text-suave">Para tirar o acesso só por um tempo, desmarque “Pode entrar no sistema”.</p>
+              <Janela botao="Remover usuário" titulo={`Remover ${usuario.nome}?`} discreto>
+                <p className="mb-5">
+                  A pessoa sai do sistema na hora e os filtros que ela salvou são apagados. O que ela já fez continua nos registros
+                  de acesso. Não dá para desfazer.
+                </p>
+                <Formulario acao={acaoRemover.bind(null, id)} botao="Remover" />
+              </Janela>
+            </Secao>
+          )}
+        </div>
       </div>
     </>
   );

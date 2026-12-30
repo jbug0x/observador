@@ -1,8 +1,8 @@
 // Regras de usuários, sem depender do Next: usadas pelas telas, pelo script e pelos testes.
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import type { Bd } from "@/db/conexao";
-import { PAPEIS, usuarios } from "@/db/schema";
+import type { Bd, BdOuTransacao } from "@/db/conexao";
+import { filtrosSalvos, PAPEIS, usuarios } from "@/db/schema";
 import { registrar, type Autor } from "./registros";
 import { conferirSenha, gerarHash, gerarSenhaTemporaria } from "./senha";
 import { abrirSessao, fecharSessoesDoUsuario } from "./sessoes";
@@ -10,6 +10,9 @@ import { criarFreio } from "./tentativas";
 
 /** Erro que pode ser mostrado a quem está usando a tela. */
 export class ErroDeUso extends Error {}
+
+/** Use em toda busca de usuário: quem foi removido continua na tabela. */
+export const naoRemovido = isNull(usuarios.removidoEm);
 
 const esquemaLogin = z
   .string()
@@ -39,7 +42,7 @@ export async function entrar(bd: Bd, dados: { login: string; senha: string }, ip
   if (!login || !dados.senha) throw new ErroDeUso("Informe login e senha.");
   if (!freio.permitir(login, ip)) throw new ErroDeUso("Muitas tentativas. Tente de novo em 15 minutos.");
 
-  const [usuario] = await bd.select().from(usuarios).where(eq(usuarios.login, login));
+  const [usuario] = await bd.select().from(usuarios).where(and(eq(usuarios.login, login), naoRemovido));
   const certa = dados.senha.length <= 200 && (await conferirSenha(dados.senha, usuario?.senhaHash ?? null));
   if (!usuario || !certa || !usuario.ativo) {
     // Login desconhecido não é guardado: às vezes é a senha digitada no campo errado.
@@ -59,7 +62,7 @@ export async function entrar(bd: Bd, dados: { login: string; senha: string }, ip
 /** Encerra as outras sessões e devolve uma nova. */
 export async function trocarSenha(bd: Bd, autor: Autor & { usuarioId: number }, atual: string, nova: string) {
   validar(esquemaSenha, nova);
-  const [usuario] = await bd.select().from(usuarios).where(eq(usuarios.id, autor.usuarioId));
+  const [usuario] = await bd.select().from(usuarios).where(and(eq(usuarios.id, autor.usuarioId), naoRemovido));
   if (!usuario || !freio.permitir(`troca:${usuario.id}`, autor.ip)) {
     throw new ErroDeUso("Muitas tentativas. Tente de novo em 15 minutos.");
   }
@@ -90,6 +93,7 @@ export const listarUsuarios = (bd: Bd) =>
       ultimoAcessoEm: usuarios.ultimoAcessoEm,
     })
     .from(usuarios)
+    .where(naoRemovido)
     .orderBy(asc(usuarios.nome));
 
 export async function criarUsuario(bd: Bd, autor: Autor, dados: unknown) {
@@ -100,7 +104,7 @@ export async function criarUsuario(bd: Bd, autor: Autor, dados: unknown) {
     const criados = await tx
       .insert(usuarios)
       .values({ ...novo, senhaHash })
-      .onConflictDoNothing({ target: usuarios.login })
+      .onConflictDoNothing({ target: usuarios.login, where: naoRemovido })
       .returning({ id: usuarios.id });
     if (!criados.length) throw new ErroDeUso("Já existe um usuário com esse login.");
     await registrar(tx, autor, "usuario_criado", { login: novo.login, papel: novo.papel });
@@ -108,20 +112,25 @@ export async function criarUsuario(bd: Bd, autor: Autor, dados: unknown) {
   return { login: novo.login, senha };
 }
 
+/** Trava os administradores: duas mudanças simultâneas não podem deixar o sistema sem nenhum. */
+async function travarUsuario(tx: BdOuTransacao, id: number) {
+  const administradores = await tx
+    .select({ id: usuarios.id })
+    .from(usuarios)
+    .where(and(eq(usuarios.papel, "administrador"), eq(usuarios.ativo, true)))
+    .orderBy(asc(usuarios.id))
+    .for("update");
+  const [atual] = await tx.select().from(usuarios).where(and(eq(usuarios.id, id), naoRemovido)).for("update");
+  if (!atual) throw new ErroDeUso("Usuário não encontrado.");
+  return { atual, unicoAdministrador: administradores.length === 1 && administradores[0].id === id };
+}
+
 export async function alterarUsuario(bd: Bd, autor: Autor, id: number, dados: unknown) {
   const novo = validar(esquemaUsuario, dados);
   await bd.transaction(async (tx) => {
-    // Trava os administradores: duas mudanças simultâneas não podem deixar o sistema sem nenhum.
-    const administradores = await tx
-      .select({ id: usuarios.id })
-      .from(usuarios)
-      .where(and(eq(usuarios.papel, "administrador"), eq(usuarios.ativo, true)))
-      .orderBy(asc(usuarios.id))
-      .for("update");
-    const [atual] = await tx.select().from(usuarios).where(eq(usuarios.id, id)).for("update");
-    if (!atual) throw new ErroDeUso("Usuário não encontrado.");
+    const { atual, unicoAdministrador } = await travarUsuario(tx, id);
     const continuaAdministrador = novo.ativo && novo.papel === "administrador";
-    if (!continuaAdministrador && administradores.length === 1 && administradores[0].id === id) {
+    if (!continuaAdministrador && unicoAdministrador) {
       throw new ErroDeUso("Este é o único administrador ativo. Defina outro antes.");
     }
 
@@ -137,6 +146,19 @@ export async function alterarUsuario(bd: Bd, autor: Autor, id: number, dados: un
   });
 }
 
+/** Tira o acesso e libera o login. O nome fica guardado só para os registros de acesso. */
+export async function removerUsuario(bd: Bd, autor: Autor, id: number) {
+  if (autor.usuarioId === id) throw new ErroDeUso("Você não pode remover o seu próprio usuário.");
+  await bd.transaction(async (tx) => {
+    const { atual, unicoAdministrador } = await travarUsuario(tx, id);
+    if (unicoAdministrador) throw new ErroDeUso("Este é o único administrador ativo. Defina outro antes.");
+    await tx.update(usuarios).set({ ativo: false, senhaHash: "", removidoEm: new Date() }).where(eq(usuarios.id, id));
+    await fecharSessoesDoUsuario(tx, id);
+    await tx.delete(filtrosSalvos).where(eq(filtrosSalvos.usuarioId, id));
+    await registrar(tx, autor, "usuario_removido", { login: atual.login, nome: atual.nome });
+  });
+}
+
 export async function redefinirSenha(bd: Bd, autor: Autor, id: number) {
   const senha = gerarSenhaTemporaria();
   const senhaHash = await gerarHash(senha);
@@ -144,7 +166,7 @@ export async function redefinirSenha(bd: Bd, autor: Autor, id: number) {
     const [usuario] = await tx
       .update(usuarios)
       .set({ senhaHash, trocarSenha: true })
-      .where(eq(usuarios.id, id))
+      .where(and(eq(usuarios.id, id), naoRemovido))
       .returning({ login: usuarios.login });
     if (!usuario) throw new ErroDeUso("Usuário não encontrado.");
     await fecharSessoesDoUsuario(tx, id);

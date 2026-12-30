@@ -9,8 +9,6 @@ import { duracao } from "@/lib/leitura";
 import { LinhaDoEvento } from "./evento";
 import { Barras, PERIODOS, Segmentos, numero } from "./pecas";
 
-
-
 function Conteudo({ a, trocarConta }: { a: Analise; trocarConta: (conta: string) => void }) {
   if (a.eventos.length === 0) return <p className="text-suave">Nada desta conta neste período. Escolha um período maior.</p>;
   return (
@@ -47,6 +45,12 @@ function Conteudo({ a, trocarConta }: { a: Analise; trocarConta: (conta: string)
                 <dt className="inline text-suave">Última: </dt>
                 <dd className="inline font-mono text-[13px]">{a.ultima}</dd>
               </div>
+              {a.ultimoLogin && (
+                <div>
+                  <dt className="inline text-suave">Último login certo: </dt>
+                  <dd className="inline font-mono text-[13px] text-ok">{a.ultimoLogin.quando}</dd>
+                </div>
+              )}
             </dl>
           </div>
           <Barras intervalos={a.intervalos} />

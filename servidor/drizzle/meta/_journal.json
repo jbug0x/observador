@@ -29,6 +29,20 @@
       "when": 1798635031750,
       "tag": "0003_endereco_do_servidor",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798636882266,
+      "tag": "0004_filtros_salvos",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798637129224,
+      "tag": "0005_remover_usuario",
+      "breakpoints": true
     }
   ]
 }

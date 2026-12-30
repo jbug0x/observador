@@ -116,9 +116,10 @@ Um evento é identificado por **canal + provedor + ID**, pois o mesmo ID pode ex
 | 4740 | Conta bloqueada | User Account Management |
 | 4767 | Conta desbloqueada | User Account Management |
 | 4771 | Falha de pré-autenticação Kerberos | Kerberos Authentication Service |
-| 4768 | Pedido de TGT, **somente falhas** | Kerberos Authentication Service |
-| 4776 | Validação NTLM, **somente falhas** | Credential Validation |
+| 4768 | Pedido de TGT: login Kerberos, certo ou não | Kerberos Authentication Service |
+| 4776 | Validação NTLM, certa ou não | Credential Validation |
 | 4625 | Falha de logon **no próprio DC** | Logon / Account Lockout |
+| 4624 | Logon certo **no próprio DC**: só LDAP, RADIUS (Wi-Fi e VPN) e tela do servidor | Logon |
 
 Quando alguém erra a senha em uma estação, o DC normalmente registra 4771 ou 4776. O 4625 fica no log da estação, que não é coletado.
 
@@ -149,7 +150,15 @@ Quando alguém erra a senha em uma estação, o DC normalmente registra 4771 ou 
 | System | 41, 6008 | Desligamento inesperado |
 | System | 1074 | Desligamento ou reinício solicitado |
 
-**Não coletados:** logons com sucesso (4624), pelo volume e pela quantidade de dados pessoais. O filtro fica no agente, então eles nem saem do DC.
+### Logins que deram certo
+
+Servem para saber se a pessoa entrou depois de um erro. Como são muitos, o agente escolhe antes de enviar, e o resto nem sai do servidor:
+
+- Só contas de pessoas e de sistemas. Contas de computador e gMSA (terminadas em `$`) ficam de fora.
+- O acesso automático pela rede, como abrir uma pasta, não é enviado. No 4624, ele é a maior parte.
+- A mesma conta, do mesmo lugar e pelo mesmo caminho, é enviada no máximo uma vez a cada 5 minutos. Por isso, **a quantidade de logins certos não é um total**. Uma falha da conta zera essa espera: o login certo logo depois sempre é enviado.
+
+Esses eventos mostram quando e de onde cada pessoa entra. São dados pessoais: só quem vê as falhas de login os vê, e eles somem no prazo de retenção. Para não coletá-los, veja `docs/configuracao.md`.
 
 ### Auditoria recomendada nos DCs
 
@@ -207,7 +216,7 @@ Se uma GPO define `Retention` direto no registro, em `HKLM\SOFTWARE\Policies\Mic
 | `registros_acesso` | quem, quando, ação, filtros usados, IP |
 | `configuracoes` | retenção, fuso, limites, grupos vigiados |
 
-- **Partições:** `eventos` é particionada por dia. Apagar dados vencidos é remover a partição, sem limpeza pesada. As partições serão criadas em SQL próprio nas migrações.
+- **Partições:** `eventos` é particionada por dia. Apagar dados vencidos é remover a partição, sem limpeza pesada. As partições serão criadas em SQL próprio nas migrações. O JIT do Postgres fica desligado nas conexões do Observador: com tantas partições, compilar uma consulta leva segundos, e executá-la, milissegundos.
 - **Sem duplicação:** chave única em servidor + canal + número do registro + horário.
 - **Ocorrências** guardam uma cópia do essencial, pois podem durar mais que o evento original. Os bloqueios seguem a retenção dos eventos.
 
@@ -225,15 +234,17 @@ Entre DCs também há repetição: quem recusa a senha confere com o DC principa
 |---|---|
 | **Painel** | Processador e memória de cada servidor, log ao vivo, contas bloqueadas e falhas de login por conta |
 | **Auditoria** | Mudanças em contas, grupos e políticas: quem fez, o quê e em quem |
-| **Eventos** | Busca com filtros e exportação |
+| **Logs** | Busca no histórico, com filtros salvos e exportação |
 | **Servidores** | Todos os servidores. Ao clicar em um: processador, memória, discos, serviços, problemas e o log só dele |
 | **Administração** | Usuários, servidores, retenção, grupos vigiados, registros de acesso |
 
 Cada evento tem uma explicação em português e, para quem precisar, os dados originais. Um painel sem dados deve dizer se **nada aconteceu** ou se **o agente está sem sinal**.
 
-O **log ao vivo** reúne falhas de login, bloqueios, alterações e eventos do sistema em uma lista só, com filtro por servidor, tipo e texto (conta, computador ou IP). Não há telas separadas para bloqueios e falhas. Cada linha se abre com os detalhes e os dados originais. Alterações só aparecem para quem tem acesso à auditoria.
+O **log ao vivo** reúne falhas de login, logins certos, bloqueios, alterações e eventos do sistema em uma lista só, com filtro por servidor, tipo e texto (conta, computador ou IP). Não há telas separadas para bloqueios e falhas. Cada linha se abre com os detalhes e os dados originais. Alterações só aparecem para quem tem acesso à auditoria.
 
-Uma falha ou um bloqueio abre a **janela de análise** da conta: o que parece ser, o que conferir, os erros agrupados por motivo e origem, outras contas que falharam a partir do mesmo endereço e a linha do tempo. A leitura vem de regras simples em `servidor/src/lib/leitura.ts`: tentativas no mesmo instante ou em intervalos que se repetem indicam um programa, e não uma pessoa. O texto diz o que *parece* ser e nunca afirma mais do que os eventos mostram.
+Uma falha ou um bloqueio abre a **janela de análise** da conta: o que parece ser, o que conferir, os erros agrupados por motivo e origem, outras contas que falharam a partir do mesmo endereço e a linha do tempo. A leitura vem de regras simples em `servidor/src/lib/leitura.ts`: tentativas no mesmo instante ou em intervalos que se repetem indicam um programa, e não uma pessoa. Um login certo do mesmo lugar depois da última falha indica que o problema se resolveu. O texto diz o que *parece* ser e nunca afirma mais do que os eventos mostram.
+
+A tela **Logs** procura em todo o histórico guardado: período ou datas exatas, tipo, servidor, conta, origem, motivo da falha, caminho do login e número do evento. O filtro fica no endereço da página, e cada pessoa pode salvar os seus. A exportação gera um CSV que o Excel abre direto, com até 50 mil eventos por vez, dos mais recentes; se houver mais, a última linha avisa. Só exporta quem tem a permissão, e cada exportação fica nos registros de acesso com o filtro usado.
 
 O Painel e a tela de Servidores perguntam por novidades a cada segundo, enquanto a aba estiver à vista. Um evento costuma aparecer de 1 a 2 segundos depois de gravado pelo Windows. Discos, serviços e o menu se atualizam a cada minuto. Os últimos valores de processador e memória ficam na memória do app, que por isso roda em um só processo.
 
@@ -256,7 +267,8 @@ As fontes do visual vêm no próprio sistema. São baixadas na montagem e servid
 - Login próprio, para funcionar mesmo com o AD fora do ar. O login pelo AD será adicional.
 - **Senhas:** guardadas com scrypt, com mínimo de 12 caracteres. O administrador nunca escolhe a senha de alguém: o sistema gera uma temporária, trocada no primeiro acesso.
 - **Tentativas:** 5 por login e endereço a cada 15 minutos, e 30 por login somando todos os endereços.
-- **Sessão:** 12 horas. Trocar ou redefinir a senha e desativar o usuário encerram as sessões abertas.
+- **Sessão:** 12 horas. Trocar ou redefinir a senha e desativar ou remover o usuário encerram as sessões abertas.
+- **Remover usuário:** a pessoa some das telas, a senha e os filtros salvos são apagados e o login pode ser usado de novo. O nome e o login continuam no banco só para os registros de acesso mostrarem quem fez o quê.
 - Sempre resta ao menos um administrador ativo.
 - Entradas, entradas recusadas, exportações e mudanças em usuários são registradas. Abrir uma tela não é. O sistema não oferece forma de editar ou apagar esses registros.
 

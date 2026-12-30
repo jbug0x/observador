@@ -2,6 +2,8 @@
 
 export type DadosDoEvento = Record<string, string>;
 
+export const SEM_ERRO = "0x0";
+
 const VAZIOS = new Set(["", "-", "S-1-0-0", "::", "0.0.0.0"]);
 
 /** Um IPv4 pode vir escrito como IPv6 (::ffff:192.0.2.1). Aqui fica sempre igual, para comparar. */
@@ -31,6 +33,7 @@ export function normalizar(canal: string, eventoId: number, dados: DadosDoEvento
     autorSid: campo("SubjectUserSid"),
     maquina: maquina?.replace(/^\\+/, "") || null,
     ip: lerIp(campo("IpAddress")),
-    codigo: codigo?.toLowerCase() ?? null,
+    // Zero, em qualquer tamanho, é sucesso.
+    codigo: codigo?.toLowerCase().replace(/^0x0+$/, SEM_ERRO) ?? null,
   };
 }

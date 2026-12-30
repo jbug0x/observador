@@ -12,6 +12,7 @@ import { tomDoServidor } from "@/lib/situacao";
 
 const MENU: (ItemDoMenu & { permissao: Permissao })[] = [
   { endereco: "/", rotulo: "Painel", icone: "painel", permissao: "painel" },
+  { endereco: "/logs", rotulo: "Logs", icone: "logs", permissao: "bloqueios" },
   { endereco: "/servidores", rotulo: "Servidores", icone: "servidores", permissao: "servidores" },
   { endereco: "/administracao/registros", rotulo: "Registros de acesso", icone: "registros", permissao: "registros" },
   { endereco: "/administracao/usuarios", rotulo: "Usuários", icone: "usuarios", permissao: "administrar" },

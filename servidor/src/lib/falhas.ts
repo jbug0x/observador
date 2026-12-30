@@ -1,19 +1,32 @@
-// Falhas de login somadas: quantas, quando e de quem.
+// Falhas de login somadas: quantas, quando e de quem. E os logins que deram certo, para comparar.
 import { sql } from "drizzle-orm";
 import type { Bd } from "@/db/conexao";
 import { eventos, servidores } from "@/db/schema";
 import { FUSO } from "./datas";
-import { EVENTOS_DE_FALHA } from "./explicacoes";
+import { EVENTOS_DE_FALHA, EVENTOS_DE_LOGIN } from "./explicacoes";
+import { SEM_ERRO } from "./normalizar";
 
-const DE_FALHA = sql.join(
-  EVENTOS_DE_FALHA.map((id) => sql`${id}`),
-  sql`, `,
-);
+const lista = (ids: readonly number[]) =>
+  sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  );
+
+/** Falha de login. O 4768 e o 4776 só são falha quando o código não é zero. */
+const ehFalha = (tabela: "eventos" | "original") => {
+  const t = sql.raw(tabela);
+  return sql`(${t}.canal = 'Security' and ${t}.evento_id in (${lista(EVENTOS_DE_FALHA)})
+    and not (${t}.evento_id in (4768, 4776) and coalesce(${t}.codigo, '') = ${SEM_ERRO}))`;
+};
+export const FALHA = ehFalha("eventos");
+/** Login que deu certo. */
+export const LOGIN = sql`(eventos.canal = 'Security' and eventos.evento_id in (${lista(EVENTOS_DE_LOGIN)})
+  and (eventos.evento_id = 4624 or eventos.codigo = ${SEM_ERRO}))`;
 
 export type FiltroDeFalhas = { desde: Date; ate: Date; servidorId?: number; conta?: string };
 
 /** Validação de senha pedida por outro sistema, pelo LDAP do controlador de domínio. */
-export const POR_LDAP = sql`(evento_id = 4625 and trim(dados->>'LogonProcessName') = 'Advapi'
+export const POR_LDAP = sql`(evento_id in (4624, 4625) and trim(dados->>'LogonProcessName') = 'Advapi'
   and right(lower(dados->>'ProcessName'), 9) = 'lsass.exe')`;
 
 /**
@@ -27,7 +40,7 @@ export const POR_LDAP = sql`(evento_id = 4625 and trim(dados->>'LogonProcessName
 export const COPIA_DE_OUTRO_DC = sql`(eventos.canal = 'Security' and eventos.evento_id = 4771 and exists (
   select 1 from servidores outro join eventos original on original.servidor_id = outro.id
   where outro.endereco = eventos.ip and outro.id <> eventos.servidor_id
-    and original.canal = 'Security' and original.evento_id in (${DE_FALHA})
+    and ${ehFalha("original")}
     and lower(original.alvo_nome) = lower(eventos.alvo_nome)
     and original.ocorrido_em between eventos.ocorrido_em - interval '1 second' and eventos.ocorrido_em + interval '1 second'
 ))`;
@@ -53,7 +66,7 @@ function semRepetir({ desde, ate, servidorId, conta }: FiltroDeFalhas) {
           range between interval '1 second' preceding and interval '1 second' following
         ) as gravada_em
       from ${eventos}
-      where canal = 'Security' and evento_id in (${DE_FALHA})
+      where ${FALHA}
         and ocorrido_em >= ${desde.toISOString()}::timestamptz and ocorrido_em <= ${ate.toISOString()}::timestamptz
         ${conta ? sql`and lower(alvo_nome) = lower(${conta})` : sql``}
     ) todas
@@ -130,6 +143,31 @@ export async function falhasDaConta(bd: Bd, filtro: FiltroDeFalhas & { conta: st
     order by ocorrido_em desc
     limit ${limite}`);
   return linhas.map(({ evento_id, em, ...l }) => ({ ...l, eventoId: evento_id, em: new Date(em) }));
+}
+
+/** Os logins da conta que deram certo, do mais recente para o mais antigo. */
+export async function loginsDaConta(bd: Bd, { desde, ate, conta }: FiltroDeFalhas & { conta: string }, limite: number) {
+  const linhas = await bd.execute<{
+    em: string;
+    evento_id: number;
+    computador: string | null;
+    ip: string | null;
+    dados: Record<string, string>;
+  }>(sql`
+    select ocorrido_em as em, evento_id, case when ${POR_LDAP} then null else maquina end as computador, ip, dados
+    from ${eventos}
+    where ${LOGIN} and lower(alvo_nome) = lower(${conta})
+      and ocorrido_em >= ${desde.toISOString()}::timestamptz and ocorrido_em <= ${ate.toISOString()}::timestamptz
+    order by ocorrido_em desc
+    limit ${limite}`);
+  return linhas.map(({ evento_id, em, ...l }) => ({ ...l, eventoId: evento_id, em: new Date(em) }));
+}
+
+/** Agentes anteriores à versão 0.4.0 não enviam os logins que deram certo. */
+export async function temLogins(bd: Bd, { desde }: { desde: Date }) {
+  const linhas = await bd.execute(sql`
+    select 1 from ${eventos} where ${LOGIN} and ocorrido_em >= ${desde.toISOString()}::timestamptz limit 1`);
+  return linhas.length > 0;
 }
 
 /** Contas que falharam a partir do mesmo endereço. */

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { BOTAO_DISCRETO, Rotulo } from "@/components/ui";
+import { BOTAO_DISCRETO, Elo, Rotulo } from "@/components/ui";
+import { TIPOS } from "@/lib/busca";
 import type { EventoDaLista, TipoDeEvento } from "@/lib/eventos";
 import { LinhaDoEvento } from "./evento";
 
-const TIPOS: Record<TipoDeEvento, string> = { falhas: "Falhas de login", bloqueios: "Bloqueios", alteracoes: "Alterações", sistema: "Sistema" };
 export function Log({
   eventos,
   novos,
@@ -39,6 +39,9 @@ export function Log({
           <span aria-hidden="true" className={`size-2 rounded-full ${conectado ? "bg-ok motion-safe:animate-pulse" : "bg-alerta"}`} />
           Log ao vivo
         </h2>
+        <Elo href="/logs" className="text-sm text-ok">
+          Procurar no histórico
+        </Elo>
         {!conectado && <Rotulo className="text-alerta">Reconectando…</Rotulo>}
         <input
           type="search"

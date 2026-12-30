@@ -26,7 +26,7 @@ export default async function PaginaRegistros({ searchParams }: { searchParams: 
           {linhas.map((r) => (
             <tr key={r.id}>
               <Dado>{dataHora(r.ocorridoEm)}</Dado>
-              <td>{r.nome ? `${r.nome} (${r.login})` : "Não identificado"}</td>
+              <td>{r.nome ? `${r.nome} (${r.login}${r.removidoEm ? ", removido" : ""})` : "Não identificado"}</td>
               <td>{ACOES[r.acao as keyof typeof ACOES] ?? r.acao}</td>
               <td>
                 {Object.entries(r.detalhes)

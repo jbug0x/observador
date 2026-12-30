@@ -18,6 +18,6 @@ export const pode = (papel: Papel, permissao: Permissao) => PERMISSOES[papel].in
 export const DESCRICAO_PAPEIS: Record<Papel, { rotulo: string; descricao: string }> = {
   administrador: { rotulo: "Administrador", descricao: "Vê tudo e cuida de usuários e configurações." },
   auditor: { rotulo: "Auditor", descricao: "Vê todos os eventos, exporta e confere os acessos." },
-  tecnico: { rotulo: "Técnico", descricao: "Vê bloqueios, falhas de senha e saúde dos servidores." },
+  tecnico: { rotulo: "Técnico", descricao: "Vê logins, falhas de senha, bloqueios e saúde dos servidores." },
   consulta: { rotulo: "Consulta", descricao: "Vê só os totais do painel, sem nomes." },
 };

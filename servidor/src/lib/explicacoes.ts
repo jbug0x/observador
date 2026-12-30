@@ -1,5 +1,7 @@
 // O que os códigos do Windows querem dizer, em linguagem comum.
 
+import { SEM_ERRO } from "./normalizar";
+
 const KERBEROS: Record<string, string> = {
   "0x6": "Conta não existe",
   "0x12": "Conta bloqueada, desativada ou vencida",
@@ -21,7 +23,12 @@ const NTLM_E_LOGON: Record<string, string> = {
   "0xc0000234": "Conta bloqueada",
 };
 
+/** O 4768 e o 4776 também registram o login que deu certo: aí o código é zero. */
 export const EVENTOS_DE_FALHA = [4625, 4768, 4771, 4776] as const;
+const LOGON_CERTO = 4624;
+const COM_CODIGO_ZERO = [4768, 4776];
+export const EVENTOS_DE_LOGIN = [LOGON_CERTO, ...COM_CODIGO_ZERO] as const;
+export const loginCerto = (eventoId: number, codigo: string | null) => eventoId === LOGON_CERTO || (COM_CODIGO_ZERO.includes(eventoId) && codigo === SEM_ERRO);
 
 const TIPO_DE_LOGON: Record<string, string> = {
   "2": "No próprio servidor",
@@ -33,17 +40,37 @@ const TIPO_DE_LOGON: Record<string, string> = {
   "10": "Área de trabalho remota",
 };
 
-/** Por onde a pessoa ou o sistema tentou entrar. */
-export function viaDaFalha(eventoId: number, dados: Record<string, string>) {
+/** Os motivos que dá para escolher em um filtro. Kerberos e NTLM têm códigos próprios para o mesmo motivo. */
+export const MOTIVOS_DE_FALHA = [...new Set([...Object.values(KERBEROS), ...Object.values(NTLM_E_LOGON)])].sort((a, b) => a.localeCompare(b, "pt-BR"));
+export function codigosDoMotivo(motivo: string) {
+  const de = (tabela: Record<string, string>) => Object.keys(tabela).filter((codigo) => tabela[codigo] === motivo);
+  return { kerberos: de(KERBEROS), ntlm: de(NTLM_E_LOGON) };
+}
+
+export const VIAS = {
+  kerberos: "Kerberos",
+  ntlm: "NTLM",
+  ldap: "LDAP (sistema ligado ao AD)",
+  radius: "RADIUS (Wi-Fi ou VPN)",
+  tela: "Tela do próprio servidor",
+} as const;
+export type Via = keyof typeof VIAS;
+
+/** Por onde a pessoa ou o sistema entrou ou tentou entrar. */
+export function viaDoLogin(eventoId: number, dados: Record<string, string>) {
   const processo = dados.LogonProcessName?.trim();
   const tipoLogon = dados.LogonType;
   if (eventoId === 4768 || eventoId === 4771) return "Kerberos";
   if (eventoId === 4776) return "NTLM";
-  if (processo === "CHAP") return "RADIUS (Wi-Fi ou VPN)";
-  if (processo === "Advapi" && dados.ProcessName?.toLowerCase().endsWith("lsass.exe")) return "LDAP (sistema ligado ao AD)";
+  if (processo === "CHAP") return VIAS.radius;
+  if (processo === "Advapi" && dados.ProcessName?.toLowerCase().endsWith("lsass.exe")) return VIAS.ldap;
   if (processo === "NtLmSsp" && tipoLogon === "3") return "NTLM, pela rede";
   return TIPO_DE_LOGON[tipoLogon ?? ""] ?? "Logon no servidor";
 }
+
+/** Computador e endereço, o que houver. */
+export const origemDoLogin = ({ computador, ip }: { computador: string | null; ip: string | null }) =>
+  computador && ip ? `${computador} (${ip})` : (computador ?? ip);
 
 export function motivoDaFalha(eventoId: number, codigo: string | null) {
   if (!codigo) return "Motivo não informado";
@@ -118,13 +145,14 @@ export function descrever(e: {
   const juntar = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(" · ");
   const por = e.autor && `por ${e.autor}`;
 
-  if (e.canal === "Security" && (EVENTOS_DE_FALHA as readonly number[]).includes(eventoId)) {
-    const origem = e.computador && e.ip ? `${e.computador} (${e.ip})` : (e.computador ?? e.ip);
+  const certo = e.canal === "Security" && loginCerto(eventoId, e.codigo);
+  if (certo || (e.canal === "Security" && (EVENTOS_DE_FALHA as readonly number[]).includes(eventoId))) {
+    const origem = origemDoLogin(e);
     return {
-      titulo: motivoDaFalha(eventoId, e.codigo),
+      titulo: certo ? "Entrou" : motivoDaFalha(eventoId, e.codigo),
       quem: e.alvo,
-      detalhe: juntar(origem ? `de ${origem}` : "origem não informada", viaDaFalha(eventoId, dados)),
-      tom: "alerta",
+      detalhe: juntar(origem ? `de ${origem}` : "origem não informada", viaDoLogin(eventoId, dados)),
+      tom: certo ? "ok" : "alerta",
     };
   }
   const titulo = TITULOS[eventoId] ?? `Evento ${eventoId}`;

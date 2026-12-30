@@ -41,6 +41,8 @@ const doDc1 = [
   evento(4740, 30, { ...maria, TargetDomainName: "PC-021", SubjectUserName: "DC01$" }),
   evento(4771, 29.5, { ...maria, IpAddress: "::ffff:192.0.2.21", Status: "0x12" }),
   evento(4767, 12, { ...maria, SubjectUserName: "suporte.teste" }),
+  evento(4768, 11, { ...maria, IpAddress: "::ffff:192.0.2.21", Status: "0x0" }),
+  evento(4768, 9, { ...jose, IpAddress: "::ffff:192.0.2.33", Status: "0x0" }),
   // Sem computador de origem.
   evento(4740, 60 * 26, { ...jose, TargetDomainName: "", SubjectUserName: "DC01$" }),
 ];

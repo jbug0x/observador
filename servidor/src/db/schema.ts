@@ -133,10 +133,13 @@ export const usuarios = pgTable(
     /** Senha temporária: a pessoa precisa criar a dela antes de usar o sistema. */
     trocarSenha: boolean("trocar_senha").notNull().default(true),
     ultimoAcessoEm: instante("ultimo_acesso_em"),
+    /** A linha de quem foi removido continua aqui para os registros de acesso mostrarem o nome. */
+    removidoEm: instante("removido_em"),
     criadoEm: instante("criado_em").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("usuarios_login_unico").on(t.login),
+    // O login de quem foi removido pode ser usado de novo.
+    uniqueIndex("usuarios_login_unico").on(t.login).where(sql`${t.removidoEm} is null`),
     check("usuarios_papel_valido", sql`${t.papel} in ('administrador', 'auditor', 'tecnico', 'consulta')`),
   ],
 );
@@ -152,6 +155,21 @@ export const sessoes = pgTable(
     expiraEm: instante("expira_em").notNull(),
   },
   (t) => [index("sessoes_usuario").on(t.usuarioId)],
+);
+
+/** Filtros da tela Logs guardados por cada pessoa. */
+export const filtrosSalvos = pgTable(
+  "filtros_salvos",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    usuarioId: integer("usuario_id")
+      .notNull()
+      .references(() => usuarios.id),
+    nome: text("nome").notNull(),
+    /** O filtro como aparece no endereço da página. */
+    consulta: text("consulta").notNull(),
+  },
+  (t) => [uniqueIndex("filtros_salvos_nome_unico").on(t.usuarioId, t.nome)],
 );
 
 /** Quem fez o quê no Observador. O sistema só acrescenta linhas aqui. */

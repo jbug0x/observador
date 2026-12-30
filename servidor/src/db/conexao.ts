@@ -4,7 +4,8 @@ import postgres from "postgres";
 import * as schema from "./schema";
 
 export function criarBd(url: string, max = 10) {
-  const conexao = postgres(url, { max, onnotice: () => {} });
+  // Com uma partição por dia, compilar a consulta (JIT) leva segundos; executá-la, milissegundos.
+  const conexao = postgres(url, { max, onnotice: () => {}, connection: { jit: "off" } });
   return { bd: drizzle({ client: conexao, schema }), conexao };
 }
 

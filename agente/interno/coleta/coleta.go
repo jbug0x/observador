@@ -155,6 +155,7 @@ func (c *Coletor) ler(ctx context.Context, canal string, lista []eventos.Seletor
 	// que um dia seria sobrescrito e pareceria perda. Por isso ela avança também sem eventos, até
 	// um ponto visto há algum tempo, com folga para o Windows ter entregado tudo o que veio antes.
 	var visto estado.Posicao
+	var logins eventos.Logins
 	for ctx.Err() == nil {
 		textos, err := fonte.Proximos(porLote)
 		if err != nil {
@@ -189,7 +190,7 @@ func (c *Coletor) ler(ctx context.Context, canal string, lista []eventos.Seletor
 				continue
 			}
 			ultima = estado.Posicao{Registro: e.Registro, Instante: e.OcorridoEm}
-			if eventos.Interessa(lista, e) {
+			if eventos.Interessa(lista, e) && logins.Enviar(e) {
 				lote = append(lote, e)
 			}
 		}
