@@ -65,6 +65,9 @@ namespace Observador {
 # --- Conferências, antes de mudar qualquer coisa
 if (-not (Test-Path $origem)) { throw "Não encontrei $origem. Extraia o pacote inteiro e rode daqui." }
 $servico = Get-Service $nome -ErrorAction SilentlyContinue
+# Um serviço ainda em LocalSystem é sobra de uma instalação interrompida: falta definir a conta.
+$contaAtual = if ($servico) { (Get-CimInstance Win32_Service -Filter "Name='$nome'").StartName }
+$semConta = -not $servico -or $contaAtual -eq 'LocalSystem'
 $novaConfiguracao = -not (Test-Path $yaml)
 if ($novaConfiguracao -and -not ($Servidor -and $ArquivoCA -and $Perfil)) {
     throw 'Na primeira instalação, informe -Servidor, -ArquivoCA e -Perfil.'
@@ -74,7 +77,7 @@ if (-not $novaConfiguracao -and ($Servidor -or $ArquivoCA -or $Perfil)) {
 }
 # 4 e 5: controlador de domínio.
 $ehDC = (Get-CimInstance Win32_ComputerSystem).DomainRole -ge 4
-if ($ehDC -and -not $servico -and -not $Conta) {
+if ($ehDC -and $semConta -and -not $Conta) {
     throw 'Em um controlador de domínio, informe -Conta. Crie-a antes com criar-conta-agente.ps1.'
 }
 if ($Conta) {
@@ -101,23 +104,23 @@ if (-not $servico) {
     New-Service -Name $nome -BinaryPathName "`"$exe`"" -DisplayName 'Observador (agente)' -StartupType Manual `
         -Description 'Lê eventos selecionados do Windows e os envia ao Observador. Não altera nada neste servidor.' | Out-Null
 }
+# Em outra variável: a validação de -Conta, que só aceita gMSA, vale também para atribuições.
+$contaServico = if ($Conta) { $Conta } elseif ($semConta) { "NT SERVICE\$nome" } else { $contaAtual }
 if ($Conta) {
     Grant-LogonComoServico $sidConta
     Invoke-Nativo sc.exe @('config', $nome, 'obj=', $Conta)
     Invoke-Nativo sc.exe @('managedaccount', $nome, 'true')
 }
-elseif (-not $servico) {
-    $Conta = "NT SERVICE\$nome"
-    Invoke-Nativo sc.exe @('config', $nome, 'obj=', $Conta)
-    $sidConta = ([Security.Principal.NTAccount]$Conta).Translate([Security.Principal.SecurityIdentifier])
+elseif ($semConta) {
+    Invoke-Nativo sc.exe @('config', $nome, 'obj=', $contaServico)
+    $sidConta = ([Security.Principal.NTAccount]$contaServico).Translate([Security.Principal.SecurityIdentifier])
     # Leitores de Log de Eventos, pelo SID: o nome muda com o idioma.
     $grupo = ([Security.Principal.SecurityIdentifier]'S-1-5-32-573').Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
-    & net.exe localgroup $grupo $Conta /add 2>$null | Out-Null
-    if ((& net.exe localgroup $grupo) -notcontains $Conta) { throw "Não foi possível incluir $Conta em $grupo." }
+    if ((& net.exe localgroup $grupo) -notcontains $contaServico) { & net.exe localgroup $grupo $contaServico /add | Out-Null }
+    if ((& net.exe localgroup $grupo) -notcontains $contaServico) { throw "Não foi possível incluir $contaServico em $grupo." }
 }
 else {
-    $atual = (Get-CimInstance Win32_Service -Filter "Name='$nome'").StartName
-    $sidConta = ([Security.Principal.NTAccount]$atual).Translate([Security.Principal.SecurityIdentifier])
+    $sidConta = ([Security.Principal.NTAccount]$contaServico).Translate([Security.Principal.SecurityIdentifier])
 }
 Invoke-Nativo sc.exe @('config', $nome, 'start=', 'delayed-auto')
 Invoke-Nativo sc.exe @('failure', $nome, 'reset=', '86400', 'actions=', 'restart/60000/restart/60000/restart/300000')
@@ -147,7 +150,7 @@ foreach ($arquivo in 'token', 'ca.crt', 'agente.yaml') {
 if ($LASTEXITCODE -ne 0) { throw 'A conferência falhou. O serviço foi instalado, mas não iniciado.' }
 try { Start-Service $nome }
 catch {
-    throw "O serviço não iniciou: $($_.Exception.Message) Se for falha de logon, confira se uma GPO define 'Fazer logon como um serviço' e inclua nela a conta $Conta."
+    throw "O serviço não iniciou: $($_.Exception.Message) Se for falha de logon, confira se uma GPO define 'Fazer logon como um serviço' e inclua nela a conta $contaServico."
 }
 Start-Sleep 8
 Get-Service $nome | Format-Table Name, Status, StartType -AutoSize
