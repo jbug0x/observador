@@ -36,6 +36,8 @@ instalar)
     falhar "O certificado não vale para $nome com essa CA."
   cp "$temporaria/crt" certificados/servidor.crt
   cp "$temporaria/ca" certificados/ca.crt
+  # É público, e o app o lê com outro usuário para falar com o AD.
+  chmod 644 certificados/ca.crt
   mv certificados/novo.key certificados/servidor.key
   rm certificados/novo.csr
   if [ -f .env ] && [ -n "$(docker compose ps -q caddy 2>/dev/null)" ]; then docker compose restart caddy; fi

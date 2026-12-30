@@ -5,7 +5,10 @@ const MAXIMO_POR_ENDERECO = 5;
 /** Contra tentativas espalhadas por vários endereços. */
 const MAXIMO_POR_LOGIN = 30;
 
-export function criarFreio() {
+/** No AD, cada senha errada também conta para o bloqueio da conta: os limites ficam abaixo do usual, que é 5. */
+export const LIMITES_AD = { porEndereco: 3, porLogin: 4 };
+
+export function criarFreio({ porEndereco, porLogin } = { porEndereco: MAXIMO_POR_ENDERECO, porLogin: MAXIMO_POR_LOGIN }) {
   const contagens = new Map<string, { total: number; desde: number }>();
 
   function somar(chave: string, agora: number) {
@@ -23,8 +26,8 @@ export function criarFreio() {
       if (contagens.size > 10_000) {
         for (const [chave, { desde }] of contagens) if (agora - desde >= JANELA_MS) contagens.delete(chave);
       }
-      const porEndereco = somar(`${ip}|${login}`, agora) <= MAXIMO_POR_ENDERECO;
-      return somar(login, agora) <= MAXIMO_POR_LOGIN && porEndereco;
+      const enderecoLivre = somar(`${ip}|${login}`, agora) <= porEndereco;
+      return somar(login, agora) <= porLogin && enderecoLivre;
     },
     acertou(login: string, ip: string | null) {
       contagens.delete(`${ip}|${login}`);

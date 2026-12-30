@@ -4,10 +4,13 @@ import { Campo, Entrada, Titulo } from "@/components/ui";
 import { exigirUsuario } from "@/lib/auth";
 import { acaoTrocarSenha } from "./acoes";
 
-export const metadata: Metadata = { title: "Trocar senha" };
+export const metadata: Metadata = { title: "Sua conta" };
 
 export default async function PaginaConta() {
   const usuario = await exigirUsuario();
+  if (usuario.sid) {
+    return <Titulo descricao="Você entra com a senha do Windows. Para trocá-la, use o próprio computador.">Sua conta</Titulo>;
+  }
   return (
     <div className="max-w-md">
       <Titulo

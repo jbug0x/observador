@@ -14,7 +14,7 @@ O Observador reúne os eventos importantes de servidores Windows e os mostra de 
 
 **Primeira versão:** um ou mais servidores Windows, com ou sem domínio, coleta de eventos, bloqueios, auditoria de contas e grupos, saúde dos servidores, login com papéis e retenção configurável.
 
-**Depois:** alertas por e-mail ou webhook, login pelo AD, relatórios agendados, vários domínios.
+**Depois:** alertas por e-mail ou webhook, relatórios agendados, vários domínios.
 
 **Fora do escopo:**
 
@@ -264,10 +264,12 @@ As fontes do visual vêm no próprio sistema. São baixadas na montagem e servid
 | Usuários, servidores e configurações | ✓ | | | |
 
 - A permissão é verificada no servidor em toda consulta, não apenas escondida na tela.
-- Login próprio, para funcionar mesmo com o AD fora do ar. O login pelo AD será adicional.
+- Login próprio, para funcionar mesmo com o AD fora do ar. O login pelo AD é adicional e opcional.
+- **Login pelo AD:** um administrador importa cada pessoa e escolhe o papel. Os grupos do AD não dão acesso, para que quem administra o AD não possa se autorizar sozinho. A senha é conferida em um DC por LDAPS e nunca é guardada. A busca da importação usa a senha de quem importa: não há conta de serviço.
+- A conta do AD é reconhecida pelo SID. Uma conta nova com o mesmo login não herda o acesso.
 - **Senhas:** guardadas com scrypt, com mínimo de 12 caracteres. O administrador nunca escolhe a senha de alguém: o sistema gera uma temporária, trocada no primeiro acesso.
-- **Tentativas:** 5 por login e endereço a cada 15 minutos, e 30 por login somando todos os endereços.
-- **Sessão:** 12 horas. Trocar ou redefinir a senha e desativar ou remover o usuário encerram as sessões abertas.
+- **Tentativas:** 5 por login e endereço a cada 15 minutos, e 30 por login somando todos os endereços. No AD, 3 e 4, para não bloquear a conta no domínio.
+- **Sessão:** 12 horas, ou 8 para quem é do AD. Desativar a conta no AD só impede a próxima entrada: para cortar na hora, desative também no Observador. Trocar ou redefinir a senha e desativar ou remover o usuário encerram as sessões abertas.
 - **Remover usuário:** a pessoa some das telas, a senha e os filtros salvos são apagados e o login pode ser usado de novo. O nome e o login continuam no banco só para os registros de acesso mostrarem quem fez o quê.
 - Sempre resta ao menos um administrador ativo.
 - Entradas, entradas recusadas, exportações e mudanças em usuários são registradas. Abrir uma tela não é. O sistema não oferece forma de editar ou apagar esses registros.

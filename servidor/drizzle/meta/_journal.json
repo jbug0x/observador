@@ -43,6 +43,13 @@
       "when": 1798637129224,
       "tag": "0005_remover_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798637403709,
+      "tag": "0006_login_pelo_ad",
+      "breakpoints": true
     }
   ]
 }

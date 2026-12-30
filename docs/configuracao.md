@@ -20,8 +20,25 @@ Tudo o que muda de uma organização para outra fica em um destes três lugares:
 | `POSTGRES_DB`, `POSTGRES_USER` | `observador` | Banco e usuário |
 | `POSTGRES_PASSWORD` | gerada na instalação | Senha do banco |
 | `FUSO` | `America/Sao_Paulo` | Fuso dos horários na tela |
+| `AD_DOMINIO` | `exemplo.local` | Nome DNS do domínio. Vazio desliga o login pelo AD |
+| `AD_SERVIDORES` | `dc01.exemplo.local,dc02.exemplo.local` | Controladores consultados, na ordem. Use o nome que está no certificado de cada um |
+| `AD_CA` | `./certificados/ca.crt` | CA que emitiu o certificado dos controladores, em PEM. Só mude se for outra |
 
 O `.env` nunca vai para o repositório. O `instalar.sh` o cria a partir do `.env.example`. A senha do banco só vale na primeira instalação: mudar aqui depois não a muda no banco.
+
+### Login pelo AD
+
+É opcional e convive com os usuários locais. Mantenha ao menos um administrador local, para entrar quando o AD estiver fora do ar.
+
+1. Os controladores precisam aceitar **LDAPS** (porta 636) com certificado de uma CA interna. Com o AD CS corporativo, isso costuma já funcionar. O servidor do Observador precisa alcançar essa porta e resolver os nomes no DNS interno.
+2. Preencha `AD_DOMINIO` e `AD_SERVIDORES` no `.env` e rode `docker compose up -d`.
+3. Em **Usuários**, use **Importar do AD**: informe o seu login e a sua senha do Windows, procure a pessoa e escolha o papel.
+
+Só entra quem foi importado. Os grupos do AD não dão acesso nem mudam o papel. Se aparecer "Não foi possível falar com o AD", o motivo está em `docker compose logs app`.
+
+O limite é de 3 tentativas por endereço e 4 por login a cada 15 minutos. Se o domínio bloqueia contas com 4 erros ou menos, senhas erradas no Observador podem bloquear a conta.
+
+Se o login de alguém mudar no AD, remova o usuário e importe de novo.
 
 ## Agente (`agente.yaml`)
 

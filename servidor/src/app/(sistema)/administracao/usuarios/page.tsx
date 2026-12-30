@@ -5,12 +5,14 @@ import { Formulario } from "@/components/formulario";
 import { Janela } from "@/components/janela";
 import { Campo, Entrada, Ponto, Titulo, type Tom } from "@/components/ui";
 import { obterBd } from "@/db";
+import { adConfigurado } from "@/lib/ad";
 import { exigir } from "@/lib/auth";
 import { dia, hora } from "@/lib/datas";
 import { DESCRICAO_PAPEIS } from "@/lib/papeis";
 import { listarUsuarios } from "@/lib/usuarios";
 import { acaoCriar } from "./acoes";
 import { EscolhaPapel } from "./escolha-papel";
+import { ImportarDoAd } from "./importar-do-ad";
 
 export const metadata: Metadata = { title: "Usuários" };
 
@@ -31,17 +33,26 @@ export default async function PaginaUsuarios() {
       <Titulo
         descricao={`${ativos} ${ativos === 1 ? "pessoa pode" : "pessoas podem"} entrar no Observador.`}
         acao={
-          <Janela botao="Novo usuário" titulo="Novo usuário">
-            <Formulario acao={acaoCriar} botao="Criar usuário">
-              <Campo rotulo="Nome">
-                <Entrada name="nome" maxLength={120} required />
-              </Campo>
-              <Campo rotulo="Login" ajuda="Só letras sem acento, números, ponto, _ ou -.">
-                <Entrada name="login" autoCapitalize="none" spellCheck={false} autoComplete="off" maxLength={40} required />
-              </Campo>
-              <EscolhaPapel />
-            </Formulario>
-          </Janela>
+          <div className="flex flex-wrap gap-3">
+            {adConfigurado() && (
+              <Janela botao="Importar do AD" titulo="Importar do AD">
+                <ImportarDoAd>
+                  <EscolhaPapel />
+                </ImportarDoAd>
+              </Janela>
+            )}
+            <Janela botao="Novo usuário" titulo="Novo usuário">
+              <Formulario acao={acaoCriar} botao="Criar usuário">
+                <Campo rotulo="Nome">
+                  <Entrada name="nome" maxLength={120} required />
+                </Campo>
+                <Campo rotulo="Login" ajuda="Só letras sem acento, números, ponto, _ ou -.">
+                  <Entrada name="login" autoCapitalize="none" spellCheck={false} autoComplete="off" maxLength={40} required />
+                </Campo>
+                <EscolhaPapel />
+              </Formulario>
+            </Janela>
+          </div>
         }
       >
         Usuários
@@ -60,7 +71,10 @@ export default async function PaginaUsuarios() {
                   </span>
                 </span>
                 <span className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
-                  <span className="rounded-full border border-controle px-2.5 py-0.5">{DESCRICAO_PAPEIS[u.papel].rotulo}</span>
+                  <span className="flex gap-2">
+                    <span className="rounded-full border border-controle px-2.5 py-0.5">{DESCRICAO_PAPEIS[u.papel].rotulo}</span>
+                    {u.sid && <span className="rounded-full border border-controle px-2.5 py-0.5">AD</span>}
+                  </span>
                   <span className="flex items-center gap-2">
                     <Ponto tom={tom} />
                     {texto}

@@ -20,6 +20,13 @@ if [ ! -f certificados/servidor.crt ] || [ ! -f certificados/servidor.key ]; the
   exit 1
 fi
 
+if [ ! -f certificados/ca.crt ]; then
+  echo "Falta o certificado da CA em certificados/ca.crt." >&2
+  exit 1
+fi
+# Público: o app o lê com outro usuário para falar com o AD.
+chmod 644 certificados/ca.crt
+
 echo "Carregando as imagens..."
 docker load -q -i imagens.tar
 

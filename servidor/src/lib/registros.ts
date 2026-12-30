@@ -7,6 +7,7 @@ export const ACOES = {
   entrou: "Entrou",
   entrada_recusada: "Entrada recusada",
   usuario_criado: "Criou usuário",
+  usuario_importado: "Importou usuário do AD",
   usuario_alterado: "Alterou usuário",
   usuario_removido: "Removeu usuário",
   senha_redefinida: "Redefiniu a senha de usuário",

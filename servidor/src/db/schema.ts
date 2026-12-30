@@ -127,7 +127,10 @@ export const usuarios = pgTable(
     /** Sempre em minúsculas. */
     login: text("login").notNull(),
     nome: text("nome").notNull(),
-    senhaHash: text("senha_hash").notNull(),
+    /** SID da conta no AD. Vazio em usuários locais. */
+    sid: text("sid"),
+    /** Só usuários locais têm senha aqui. */
+    senhaHash: text("senha_hash"),
     papel: text("papel", { enum: PAPEIS }).notNull(),
     ativo: boolean("ativo").notNull().default(true),
     /** Senha temporária: a pessoa precisa criar a dela antes de usar o sistema. */
@@ -140,6 +143,8 @@ export const usuarios = pgTable(
   (t) => [
     // O login de quem foi removido pode ser usado de novo.
     uniqueIndex("usuarios_login_unico").on(t.login).where(sql`${t.removidoEm} is null`),
+    uniqueIndex("usuarios_sid_unico").on(t.sid).where(sql`${t.removidoEm} is null`),
+    check("usuarios_senha_ou_ad", sql`(${t.sid} is null) <> (${t.senhaHash} is null)`),
     check("usuarios_papel_valido", sql`${t.papel} in ('administrador', 'auditor', 'tecnico', 'consulta')`),
   ],
 );

@@ -5,7 +5,15 @@ import { redirect } from "next/navigation";
 import { obterBd } from "@/db";
 import { tentar, type EstadoForm } from "@/lib/acoes";
 import { exigir, ipDoPedido } from "@/lib/auth";
-import { alterarUsuario, criarUsuario, redefinirSenha, removerUsuario } from "@/lib/usuarios";
+import {
+  alterarUsuario,
+  criarUsuario,
+  importarUsuario,
+  procurarNoAd,
+  redefinirSenha,
+  removerUsuario,
+  type PessoaEncontrada,
+} from "@/lib/usuarios";
 
 async function autorAdministrador() {
   const usuario = await exigir("administrar");
@@ -18,6 +26,28 @@ export async function acaoCriar(_: EstadoForm, dados: FormData): Promise<EstadoF
     const { login, senha } = await criarUsuario(obterBd(), autor, Object.fromEntries(dados));
     revalidatePath("/administracao/usuarios");
     return { sucesso: `Usuário ${login} criado.`, segredo: senha };
+  });
+}
+
+export type EstadoBusca = EstadoForm & { pessoas?: PessoaEncontrada[] };
+
+export async function acaoProcurarNoAd(_: EstadoBusca, dados: FormData): Promise<EstadoBusca> {
+  const autor = await autorAdministrador();
+  let pessoas: PessoaEncontrada[] = [];
+  const resultado = await tentar(async () => {
+    pessoas = await procurarNoAd(obterBd(), autor, Object.fromEntries(dados));
+    return {};
+  });
+  return resultado.erro ? resultado : { pessoas };
+}
+
+export async function acaoImportar(pessoas: PessoaEncontrada[], _: EstadoForm, dados: FormData): Promise<EstadoForm> {
+  const autor = await autorAdministrador();
+  return tentar(async () => {
+    const pessoa = pessoas.find((p) => p.sid === dados.get("sid"));
+    const { login } = await importarUsuario(obterBd(), autor, { ...pessoa, papel: dados.get("papel") });
+    revalidatePath("/administracao/usuarios");
+    return { sucesso: `${login} já pode entrar com a senha do Windows.` };
   });
 }
 

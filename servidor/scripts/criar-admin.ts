@@ -15,6 +15,7 @@ const { bd, conexao } = abrirBd();
 const autor = { usuarioId: null, ip: null };
 try {
   const [existente] = await bd.select().from(usuarios).where(and(eq(usuarios.login, login.trim().toLowerCase()), naoRemovido));
+  if (existente?.sid) throw new Error("Esse usuário é do AD. Use outro login para criar um administrador local.");
   if (existente) await alterarUsuario(bd, autor, existente.id, { nome, papel: "administrador", ativo: true });
   const { senha } = existente
     ? await redefinirSenha(bd, autor, existente.id)

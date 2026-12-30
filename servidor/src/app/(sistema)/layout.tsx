@@ -46,7 +46,7 @@ export default async function LayoutSistema({ children }: { children: React.Reac
         {itens.length > 0 && <Menu itens={itens.map(({ endereco, rotulo, icone }) => ({ endereco, rotulo, icone }))} />}
         {!usuario.trocarSenha && pode(usuario.papel, "servidores") && <SituacaoLateral />}
         <div className="flex items-center gap-3 border-t border-linha px-3 pt-2 lg:mt-auto lg:pt-4">
-          <Link href="/conta" className="min-w-0 flex-1 rounded underline-offset-4 hover:underline" title="Trocar senha">
+          <Link href="/conta" className="min-w-0 flex-1 rounded underline-offset-4 hover:underline" title={usuario.sid ? "Sua conta" : "Trocar senha"}>
             <span className="block truncate text-sm">{usuario.nome}</span>
             <Rotulo>{DESCRICAO_PAPEIS[usuario.papel].rotulo}</Rotulo>
           </Link>

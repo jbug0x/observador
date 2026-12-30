@@ -20,7 +20,7 @@ export default async function PaginaUsuario({ params }: { params: Promise<{ id: 
   const id = lerId((await params).id);
   if (!id) notFound();
   const [usuario] = await obterBd()
-    .select({ nome: usuarios.nome, login: usuarios.login, papel: usuarios.papel, ativo: usuarios.ativo })
+    .select({ nome: usuarios.nome, login: usuarios.login, papel: usuarios.papel, ativo: usuarios.ativo, sid: usuarios.sid })
     .from(usuarios)
     .where(and(eq(usuarios.id, id), naoRemovido));
   if (!usuario) notFound();
@@ -50,10 +50,16 @@ export default async function PaginaUsuario({ params }: { params: Promise<{ id: 
           </Formulario>
         </Secao>
         <div className="grid gap-3">
-          <Secao titulo="Esqueceu a senha?">
-            <p className="mb-4 text-suave">Cria uma senha temporária e encerra as sessões abertas dessa pessoa.</p>
-            <Formulario acao={acaoRedefinirSenha.bind(null, id)} botao="Criar senha temporária" discreto />
-          </Secao>
+          {usuario.sid ? (
+            <Secao titulo="Conta do AD">
+              <p className="text-suave">Entra com a senha do Windows, que não pode ser trocada por aqui.</p>
+            </Secao>
+          ) : (
+            <Secao titulo="Esqueceu a senha?">
+              <p className="mb-4 text-suave">Cria uma senha temporária e encerra as sessões abertas dessa pessoa.</p>
+              <Formulario acao={acaoRedefinirSenha.bind(null, id)} botao="Criar senha temporária" discreto />
+            </Secao>
+          )}
           {atual.id !== id && (
             <Secao titulo="Remover usuário">
               <p className="mb-4 text-suave">Para tirar o acesso só por um tempo, desmarque “Pode entrar no sistema”.</p>
