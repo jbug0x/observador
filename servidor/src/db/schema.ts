@@ -26,6 +26,13 @@ export const configuracoes = pgTable(
     /** Porcentagem livre abaixo da qual o disco vira aviso. */
     discoLivreMinimo: integer("disco_livre_minimo").notNull().default(10),
     sessaoHoras: integer("sessao_horas").notNull().default(12),
+    /** Quem recebe os avisos por e-mail. Vazio: ninguém. */
+    avisosPara: text("avisos_para").array().notNull().default([]),
+    avisarBloqueios: boolean("avisar_bloqueios").notNull().default(true),
+    avisarServidores: boolean("avisar_servidores").notNull().default(true),
+    avisarGraves: boolean("avisar_graves").notNull().default(true),
+    /** O que aconteceu antes disso não gera aviso. */
+    avisosDesde: instante("avisos_desde").notNull().defaultNow(),
   },
   (t) => [
     check("configuracoes_linha_unica", sql`${t.id} = 1`),
@@ -50,6 +57,8 @@ export const servidores = pgTable(
     /** De onde o agente se conecta. Serve para reconhecer falhas repassadas por outro DC. */
     endereco: text("endereco"),
     ultimoSinalEm: instante("ultimo_sinal_em"),
+    /** O problema já avisado por e-mail e ainda não resolvido. */
+    problemaAvisado: text("problema_avisado", { enum: ["sem_sinal", "coleta"] }),
     criadoEm: instante("criado_em").notNull().defaultNow(),
   },
   (t) => [
@@ -197,4 +206,49 @@ export const registrosAcesso = pgTable(
     ip: text("ip"),
   },
   (t) => [index("registros_acesso_ocorrido_em").on(t.ocorridoEm), index("registros_acesso_usuario").on(t.usuarioId)],
+);
+
+export const SEGURANCAS_EMAIL = ["starttls", "tls", "nenhuma"] as const;
+
+/** A conta que envia os avisos. No máximo uma linha; sem ela, nada é enviado. */
+export const contaEmail = pgTable(
+  "conta_email",
+  {
+    id: integer("id").primaryKey().default(1),
+    servidor: text("servidor").notNull(),
+    porta: integer("porta").notNull(),
+    seguranca: text("seguranca", { enum: SEGURANCAS_EMAIL }).notNull(),
+    usuario: text("usuario").notNull(),
+    /** Cifrada por lib/email.ts. Vazia quando o servidor não pede. */
+    senhaCifrada: text("senha_cifrada"),
+    remetente: text("remetente").notNull(),
+  },
+  (t) => [check("conta_email_linha_unica", sql`${t.id} = 1`)],
+);
+
+/** Fila de e-mails: a tela e as regras escrevem, o worker envia. */
+export const avisos = pgTable(
+  "avisos",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    criadoEm: instante("criado_em").notNull().defaultNow(),
+    assunto: text("assunto").notNull(),
+    texto: text("texto").notNull(),
+    enviadoEm: instante("enviado_em"),
+    tentativas: integer("tentativas").notNull().default(0),
+    proximaEm: instante("proxima_em").notNull().defaultNow(),
+    erro: text("erro"),
+  },
+  (t) => [index("avisos_criado_em").on(t.criadoEm)],
+);
+
+/** O que já virou aviso, para não repetir. */
+export const avisados = pgTable(
+  "avisados",
+  {
+    tipo: text("tipo", { enum: ["bloqueio", "grave"] }).notNull(),
+    referencia: text("referencia").notNull(),
+    quando: instante("quando").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tipo, t.referencia, t.quando] })],
 );

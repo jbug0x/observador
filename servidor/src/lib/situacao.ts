@@ -1,7 +1,7 @@
 // Estado de cada servidor observado, para uma tela vazia não parecer tranquilidade.
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import type { z } from "zod";
-import type { Bd } from "@/db/conexao";
+import type { BdOuTransacao } from "@/db/conexao";
 import { lacunas, medicoes, servidores } from "@/db/schema";
 import { lerConfiguracoes } from "./configuracoes";
 import { dataHora } from "./datas";
@@ -32,7 +32,7 @@ export type SituacaoDoServidor = {
   avisos: string[];
 };
 
-export async function lerSituacao(bd: Bd, desde: Date, agora = Date.now()): Promise<SituacaoDoServidor[]> {
+export async function lerSituacao(bd: BdOuTransacao, desde: Date, agora = Date.now()): Promise<SituacaoDoServidor[]> {
   const { semSinalMinutos, discoLivreMinimo } = await lerConfiguracoes(bd);
   const ativos = await bd.select().from(servidores).where(eq(servidores.ativo, true)).orderBy(asc(servidores.nome));
   return Promise.all(

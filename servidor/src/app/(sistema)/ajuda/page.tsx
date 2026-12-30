@@ -197,6 +197,12 @@ function assuntos({ retencaoDias, semSinalMinutos, discoLivreMinimo, sessaoHoras
             <li>No Windows, instale o agente como administrador e cole o token quando ele pedir.</li>
             <li>Em até um minuto, o servidor manda o primeiro sinal.</li>
           </ol>
+          <Subtitulo>Avisos por e-mail</Subtitulo>
+          <p>
+            Avisam sobre contas bloqueadas, servidores sem sinal ou com problema na coleta e logs apagados ou desligamentos inesperados. Várias coisas ao
+            mesmo tempo chegam em um só e-mail. Se o envio falhar, o Observador tenta de novo por um dia, e o motivo aparece em “Últimos e-mails”.
+          </p>
+          <p>Se o próprio Observador parar, nenhum aviso é enviado.</p>
           <Subtitulo>Prazo dos eventos</Subtitulo>
           <p>
             Diminuir o prazo apaga de vez os eventos mais antigos. Aumentar não recupera o que já foi apagado. Um prazo maior ocupa mais disco no servidor do
@@ -219,7 +225,6 @@ function assuntos({ retencaoDias, semSinalMinutos, discoLivreMinimo, sessaoHoras
           <li>Não altera nada nos servidores nem no AD. Só lê e mostra.</li>
           <li>Não vê senhas, nem as certas nem as erradas. O Windows não as grava no log.</li>
           <li>Não mostra o que o Windows não registrou. A auditoria precisa estar ligada nos servidores.</li>
-          <li>Não envia avisos por e-mail ou mensagem.</li>
         </Lista>
       ),
     },

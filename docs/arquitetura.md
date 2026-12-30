@@ -1,6 +1,6 @@
 # Arquitetura do Observador
 
-**Situação:** em uso com controladores de domínio Windows Server 2025. Estão prontos a coleta, o login (próprio e pelo AD), os papéis, os registros de acesso, o painel ao vivo, a análise de contas, a busca com exportação, a saúde dos servidores, as configurações e a ajuda. Faltam as ocorrências de auditoria, os grupos vigiados, a replicação do AD e os alertas.
+**Situação:** em uso com controladores de domínio Windows Server 2025. Estão prontos a coleta, o login (próprio e pelo AD), os papéis, os registros de acesso, o painel ao vivo, a análise de contas, a busca com exportação, a saúde dos servidores, as configurações, a ajuda e os avisos por e-mail. Faltam as ocorrências de auditoria, os grupos vigiados e a replicação do AD.
 
 O Observador reúne os eventos importantes de servidores Windows e os mostra de forma simples, em português. O foco inicial são os controladores de domínio (DCs) do Active Directory, mas o agente serve a qualquer Windows Server. Ele deve responder rapidamente:
 
@@ -14,7 +14,7 @@ O Observador reúne os eventos importantes de servidores Windows e os mostra de 
 
 **Primeira versão:** um ou mais servidores Windows, com ou sem domínio, coleta de eventos, bloqueios, auditoria de contas e grupos, saúde dos servidores, login com papéis e retenção configurável.
 
-**Depois:** alertas por e-mail ou webhook, relatórios agendados, vários domínios.
+**Depois:** avisos por webhook, relatórios agendados, vários domínios.
 
 **Fora do escopo:**
 
@@ -45,7 +45,7 @@ O Observador reúne os eventos importantes de servidores Windows e os mostra de 
 | **agente** | Go, serviço do Windows | Lê eventos e saúde do DC e envia |
 | **proxy** | Caddy | HTTPS, única porta publicada |
 | **app** | Next.js, TypeScript, Drizzle | Telas, login e recebimento dos dados |
-| **worker** | Mesma base de código do app | Retenção e partições do banco |
+| **worker** | Mesma base de código do app | Retenção, partições do banco e avisos por e-mail. |
 | **db** | Postgres 17 | Armazenamento, sem porta publicada |
 | **migrar** | Mesma base de código do app | Aplica as migrações e encerra |
 

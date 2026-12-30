@@ -52,6 +52,16 @@ Perdeu o token? Abra o servidor em **Configurações** e use **Trocar token**. O
 
 Em **Configurações**, abra o servidor e desmarque **Observar este servidor**. Os eventos dele continuam em **Logs** até o fim do prazo. Remova também o [agente do Windows](instalacao.md#remover-o-agente).
 
+### Receber avisos por e-mail
+
+1. Em **Configurações**, informe a conta que envia os avisos. Veja os detalhes na [configuração](configuracao.md#avisos-por-e-mail).
+2. Informe quem recebe e o que deve avisar.
+3. Salve e clique em **Enviar e-mail de teste**. Em um minuto, recarregue a página e veja o resultado em **Últimos e-mails**.
+
+Uma conta que bloqueia sem parar avisa no máximo uma vez por hora. Um servidor avisa quando para e quando volta. O que acontece ao mesmo tempo chega em um só e-mail.
+
+Se o próprio Observador parar, nenhum aviso é enviado.
+
 ## Situação dos servidores
 
 | Situação | O que quer dizer |

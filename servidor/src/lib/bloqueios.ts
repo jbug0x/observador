@@ -1,7 +1,7 @@
 // Bloqueios são montados na consulta, a partir dos eventos. Assim um evento que chega atrasado de
 // um servidor entra no lugar certo sem precisar refazer nada.
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import type { Bd } from "@/db/conexao";
+import type { BdOuTransacao } from "@/db/conexao";
 import { eventos, servidores } from "@/db/schema";
 
 const BLOQUEADA = 4740;
@@ -33,7 +33,7 @@ export type Bloqueio = {
   eventos: EventoDeConta[];
 };
 
-const identidade = (e: EventoDeConta) => e.sid ?? e.conta?.toLowerCase() ?? "";
+export const identidade = (e: { sid: string | null; conta: string | null }) => e.sid ?? e.conta?.toLowerCase() ?? "";
 
 /** Junta os eventos da mesma conta em bloqueios. Espera a lista em ordem de horário. */
 export function juntar(lista: EventoDeConta[]): Bloqueio[] {
@@ -67,7 +67,7 @@ export function juntar(lista: EventoDeConta[]): Bloqueio[] {
   return todos.reverse();
 }
 
-export async function listarBloqueios(bd: Bd, filtro: { desde: Date; servidorId?: number }) {
+export async function listarBloqueios(bd: BdOuTransacao, filtro: { desde: Date; servidorId?: number }) {
   const linhas = await bd
     .select({
       servidorId: eventos.servidorId,

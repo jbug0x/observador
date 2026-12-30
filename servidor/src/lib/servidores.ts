@@ -56,7 +56,8 @@ export async function alterarServidor(bd: Bd, autor: Autor, id: number, dados: {
     if (nome !== atual.nome) mudancas.nome = `de ${atual.nome} para ${nome}`;
     if (dados.ativo !== atual.ativo) mudancas["situação"] = dados.ativo ? "reativado" : "desativado";
     if (Object.keys(mudancas).length === 0) return;
-    await tx.update(servidores).set({ nome, ativo: dados.ativo }).where(eq(servidores.id, id));
+    const problemaAvisado = dados.ativo === atual.ativo ? atual.problemaAvisado : null;
+    await tx.update(servidores).set({ nome, ativo: dados.ativo, problemaAvisado }).where(eq(servidores.id, id));
     await registrar(tx, autor, "servidor_alterado", { servidor: nome, ...mudancas });
   });
 }

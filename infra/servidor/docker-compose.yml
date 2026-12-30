@@ -61,9 +61,14 @@ services:
     <<: *observador
     command: ["node", "ferramentas/worker.mjs"]
     init: true
+    # A rede "frente" tem saída, para alcançar o servidor de e-mail.
+    networks: [dados, frente]
+    volumes: ["${AD_CA:-./certificados/ca.crt}:/certificados/interna.crt:ro"]
     mem_limit: 192m
     environment:
       <<: *ambiente
+      ENDERECO: ${ENDERECO:?defina no .env}
+      CA_INTERNA: /certificados/interna.crt
       NODE_OPTIONS: --max-old-space-size=128
 
   # Roda só quando chamado: docker compose run --rm ferramentas <comando>

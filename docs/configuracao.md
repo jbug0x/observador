@@ -20,7 +20,7 @@ Tudo o que muda de uma organização para outra fica em um destes três lugares:
 | `FUSO` | `America/Sao_Paulo` | Fuso dos horários na tela |
 | `AD_DOMINIO` | `exemplo.local` | Nome DNS do domínio. Vazio desliga o login pelo AD |
 | `AD_SERVIDORES` | `dc01.exemplo.local,dc02.exemplo.local` | Controladores consultados, na ordem. Use o nome que está no certificado de cada um |
-| `AD_CA` | `./certificados/ca.crt` | CA que emitiu o certificado dos controladores, em PEM. Só mude se for outra |
+| `AD_CA` | `./certificados/ca.crt` | CA que emitiu o certificado dos controladores, em PEM. Só mude se for outra. O envio de e-mail também a aceita |
 
 O `.env` nunca vai para o repositório. O `instalar.sh` o cria a partir do `.env.example`. A senha do banco só vale na primeira instalação: mudar aqui depois não a muda no banco.
 
@@ -97,7 +97,10 @@ Só administradores a abrem. As mudanças valem na hora, sem reiniciar nada, e f
 | Duração da sessão | 12 horas | 1 a 24 | Vale na próxima entrada. Quem é do AD fica no máximo 8 |
 | Avisar agente sem sinal após | 5 minutos | 2 a 1440 | O agente manda um sinal por minuto |
 | Avisar disco com menos de | 10% livre | 1 a 50 | Vale para todos os servidores |
-| Guardar eventos por | 90 dias | 1 a 3650 | Vale também para as medições de saúde |
+| Guardar eventos por | 90 dias | 1 a 3650 | Vale também para as medições de saúde e os e-mails da lista |
+| Conta de e-mail | nenhuma | | De onde os avisos saem. Sem ela, nada é enviado |
+| Enviar avisos para | ninguém | até 10 endereços | Só o que acontecer depois de ligar gera aviso |
+| Avisar quando houver | tudo ligado | | Conta bloqueada, servidor sem sinal ou com problema na coleta, log apagado ou desligamento inesperado |
 
 **Cuidado com o prazo dos eventos.** Diminuí-lo apaga de vez o que passou do novo prazo, em até uma hora, e a tela pede uma confirmação. Um prazo maior ocupa mais disco. Os registros de acesso não são apagados.
 
@@ -105,4 +108,24 @@ Na mesma tela ficam os **servidores observados**: cadastrar, mudar o nome, desat
 
 O tema claro ou escuro é escolha de cada pessoa, em **Sua conta**.
 
-Ainda não são configuráveis: a janela de 2 minutos que junta o mesmo bloqueio visto por vários servidores e os limites de tentativas de login.
+### Avisos por e-mail
+
+1. Em **Avisos por e-mail**, informe a conta que envia: servidor, porta, proteção, remetente, usuário e senha.
+2. Informe quem recebe e o que deve avisar, e salve.
+3. Use **Enviar e-mail de teste** e, em um minuto, recarregue a página.
+
+| Proteção | Porta comum | Quando usar |
+|---|---|---|
+| STARTTLS | 587 | O mais comum |
+| TLS | 465 | Se o provedor pedir |
+| Nenhuma | 25 | Só um servidor interno que aceite o endereço do Observador sem senha |
+
+Use uma conta só para isso, que apenas envie. O servidor Docker precisa alcançar a porta do servidor de e-mail. Alguns provedores não aceitam a senha normal e pedem uma "senha de app". O login por OAuth não é suportado.
+
+**A senha** é guardada cifrada no banco e nunca volta para a tela. Mudar servidor, porta, proteção ou usuário pede que ela seja digitada de novo. A chave vem de `POSTGRES_PASSWORD`: quem tiver o backup e também o `.env` consegue lê-la. Se essa senha mudar, ou o backup for restaurado em uma instalação com outra, digite a do e-mail de novo.
+
+Se o envio falhar, o motivo aparece em **Últimos e-mails** e em `docker compose logs worker`. O Observador tenta de novo, em intervalos cada vez maiores, por um dia.
+
+**Os e-mails saem do Observador.** Trazem nomes de contas, de computadores e de servidores: escolha destinatários que possam ver isso.
+
+Ainda não são configuráveis: o limite de um aviso de bloqueio por conta a cada hora, a janela de 2 minutos que junta o mesmo bloqueio visto por vários servidores e os limites de tentativas de login.

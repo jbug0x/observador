@@ -1,11 +1,11 @@
-// O que se ajusta pela tela. O que depende da instalação (endereço, senhas, AD) fica no .env.
+// O que se ajusta pela tela. O que depende da instalação (endereço, banco, AD) fica no .env.
 import { z } from "zod";
-import type { Bd } from "@/db/conexao";
+import type { Bd, BdOuTransacao } from "@/db/conexao";
 import { configuracoes } from "@/db/schema";
 import { ErroDeUso, validar } from "./erros";
 import { registrar, type Autor } from "./registros";
 
-export async function lerConfiguracoes(bd: Bd) {
+export async function lerConfiguracoes(bd: BdOuTransacao) {
   const [linha] = await bd.select().from(configuracoes);
   if (!linha) throw new Error("Tabela configuracoes vazia: rode as migrações.");
   return linha;

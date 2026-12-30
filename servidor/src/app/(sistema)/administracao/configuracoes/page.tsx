@@ -10,6 +10,7 @@ import { dataHora, FUSO } from "@/lib/datas";
 import { listarServidores } from "@/lib/servidores";
 import { SESSAO_AD_HORAS } from "@/lib/sessoes";
 import { acaoConfigurar, acaoCriarServidor } from "./acoes";
+import { Avisos } from "./avisos";
 import { Retencao } from "./retencao";
 
 export const metadata: Metadata = { title: "Configurações" };
@@ -95,6 +96,8 @@ export default async function PaginaConfiguracoes() {
             </dl>
           </Secao>
         </div>
+
+        <Avisos atual={atual} />
       </div>
     </>
   );

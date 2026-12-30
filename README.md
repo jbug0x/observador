@@ -12,7 +12,7 @@ Ele reúne os eventos importantes de vários servidores e ajuda a responder:
 
 **O Observador só observa.** Ele não desbloqueia contas, não altera configurações e não executa comandos nos servidores.
 
-> **Situação:** em uso com controladores de domínio Windows Server 2025, ainda antes da versão 1.0. Comece por um laboratório ou por um só servidor. Ainda não há avisos por e-mail ou mensagem.
+> **Situação:** em uso com controladores de domínio Windows Server 2025, ainda antes da versão 1.0. Comece por um laboratório ou por um só servidor.
 
 ## O que já faz
 
@@ -21,6 +21,7 @@ Ele reúne os eventos importantes de vários servidores e ajuda a responder:
 - **Logs:** busca em todo o histórico, com filtros salvos e exportação para planilha.
 - **Saúde:** discos, serviços, agente sem sinal e perda de eventos.
 - **Acesso:** quatro papéis, login próprio ou pelo AD e registro de quem fez o quê.
+- **Avisos por e-mail** de contas bloqueadas, servidores sem sinal e logs apagados.
 - **Configurações e ajuda** dentro do próprio sistema.
 
 ## Como funciona
